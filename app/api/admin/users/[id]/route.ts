@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { fetchRow, logAudit } from '@/lib/audit';
 import { changeSuffix, stripSecrets } from '@/lib/audit-labels';
 import { hashPassword } from '@/lib/password';
+import { employeeTaken } from '../_lib';
 
 // UPDATE - Update user (password, role, etc)
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -25,6 +26,12 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
         }
 
         const rawBefore = await fetchRow('app_users', id);
+
+        // Linking to a card that another sign-in already has is refused; old links are left as they are
+        if (updateData.employee_id && updateData.employee_id !== rawBefore?.employee_id) {
+            const taken = await employeeTaken(String(updateData.employee_id), id);
+            if (taken) return NextResponse.json({ error: taken }, { status: 409 });
+        }
 
         const { data, error } = await db
             .from('app_users')

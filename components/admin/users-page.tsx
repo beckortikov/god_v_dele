@@ -236,13 +236,17 @@ export function UsersPage() {
     const employeeOptions: ComboOption[] = useMemo(
         () => [
             { value: 'none', label: 'Без привязки' },
-            ...employees.map(emp => ({
-                value: emp.id,
-                label: `${emp.first_name} ${emp.last_name}`,
-                hint: emp.position || undefined,
-            })),
+            ...employees.map(emp => {
+                // one card — one sign-in: show who already has it (the server refuses a second link)
+                const owner = users.find(u => u.employee_id === emp.id && u.id !== editingUser?.id)
+                return {
+                    value: emp.id,
+                    label: `${emp.first_name} ${emp.last_name}`,
+                    hint: [emp.position, owner ? `уже вход «${owner.username}»` : null].filter(Boolean).join(' · ') || undefined,
+                }
+            }),
         ],
-        [employees]
+        [employees, users, editingUser]
     )
 
     const participantOptions: ComboOption[] = useMemo(() => {

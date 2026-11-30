@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { enumLabel, stripSecrets } from '@/lib/audit-labels';
 import { hashPassword } from '@/lib/password';
+import { employeeTaken } from './_lib';
 
 export async function GET(request: Request) {
     try {
@@ -44,6 +45,11 @@ export async function POST(request: Request) {
         // Basic validation
         if (!username || !password || !role) {
             return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+        }
+
+        if (employee_id) {
+            const taken = await employeeTaken(String(employee_id), null);
+            if (taken) return NextResponse.json({ error: taken }, { status: 409 });
         }
 
         const insertData: any = { username, password: await hashPassword(String(password)), role, full_name };
