@@ -47,6 +47,7 @@ import { BulkBar, SelectCell, SelectHeadCell, requestOk, useBulkRunner, useRowSe
 import { EventSheet } from '@/components/events/event-sheet'
 import { AddAttendeesSheet, EditAttendeeSheet } from '@/components/events/attendee-sheets'
 import { EventExpenseSheet } from '@/components/events/event-expense-sheet'
+import { EventPaymentSheet } from '@/components/events/event-payment-sheet'
 import { LoanSheet, RepaymentSheet, SupplierSheet } from '@/components/events/money-sheets'
 import { LoansPanel, ObligationsPanel, SuppliersPanel } from '@/components/events/money-panels'
 import { sourceLabel } from '@/lib/event-money'
@@ -103,6 +104,7 @@ export function EventDetailPage({ eventId, onBack }: EventDetailPageProps) {
 
   // Sheets
   const [addOpen, setAddOpen] = React.useState(false)
+  const [payOpen, setPayOpen] = React.useState(false)
   const [editAttendee, setEditAttendee] = React.useState<Attendee | null>(null)
   const [editAttendeeOpen, setEditAttendeeOpen] = React.useState(false)
   const [expenseOpen, setExpenseOpen] = React.useState(false)
@@ -421,6 +423,9 @@ export function EventDetailPage({ eventId, onBack }: EventDetailPageProps) {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <Button size="sm" variant="outline" onClick={() => setPayOpen(true)}>
+            <Wallet /> Принять оплату
+          </Button>
           <Button size="sm" onClick={() => setAddOpen(true)}>
             <UserPlus /> Добавить участников
           </Button>
@@ -551,6 +556,7 @@ export function EventDetailPage({ eventId, onBack }: EventDetailPageProps) {
         existingIds={existingParticipantIds}
         onSaved={fetchData}
       />
+      <EventPaymentSheet open={payOpen} onOpenChange={setPayOpen} eventId={eventId} attendees={attendees} participants={participantsList} onSaved={fetchData} />
       <EditAttendeeSheet open={editAttendeeOpen} onOpenChange={setEditAttendeeOpen} eventId={eventId} attendee={editAttendee} onSaved={fetchData} />
       <EventExpenseSheet
         open={expenseOpen}

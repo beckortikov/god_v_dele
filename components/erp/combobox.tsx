@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { Check, ChevronsUpDown } from 'lucide-react'
+import { Check, ChevronsUpDown, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -27,6 +27,8 @@ export function Combobox({
   invalid,
   contentClassName,
   stacked,
+  createLabel,
+  onCreate,
 }: {
   id?: string
   value: string
@@ -42,8 +44,12 @@ export function Combobox({
   contentClassName?: string
   /** Hint under the label instead of beside it, so long names stay whole. */
   stacked?: boolean
+  /** «+ Новый участник»: the last row of the list, always there; gets what was typed. */
+  createLabel?: string
+  onCreate?: (typed: string) => void
 }) {
   const [open, setOpen] = React.useState(false)
+  const [search, setSearch] = React.useState('')
   const selected = options.find(o => o.value === value)
 
   const groups = React.useMemo(() => {
@@ -57,7 +63,13 @@ export function Combobox({
   }, [options])
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={o => {
+        setOpen(o)
+        if (!o) setSearch('')
+      }}
+    >
       <PopoverTrigger asChild>
         <button
           id={id}
@@ -80,9 +92,9 @@ export function Combobox({
       </PopoverTrigger>
       <PopoverContent align="start" className={cn('w-(--radix-popover-trigger-width) min-w-64 p-0', contentClassName)}>
         <Command>
-          <CommandInput placeholder={searchPlaceholder} />
+          <CommandInput placeholder={searchPlaceholder} value={search} onValueChange={setSearch} />
           <CommandList className="max-h-72">
-            <CommandEmpty>{emptyText}</CommandEmpty>
+            <CommandEmpty>{onCreate ? <span className="text-muted-foreground">{emptyText}</span> : emptyText}</CommandEmpty>
             {groups.map(([group, items]) => (
               <CommandGroup key={group || '_'} heading={group || undefined}>
                 {items.map(o => (
@@ -111,6 +123,24 @@ export function Combobox({
               </CommandGroup>
             ))}
           </CommandList>
+          {onCreate && (
+            <button
+              type="button"
+              onClick={() => {
+                const typed = search.trim()
+                setOpen(false)
+                setSearch('')
+                onCreate(typed)
+              }}
+              className="flex w-full items-center gap-2 border-t px-3 py-2.5 text-left text-sm font-medium text-primary outline-none hover:bg-accent focus-visible:bg-accent"
+            >
+              <Plus className="size-4" />
+              <span className="min-w-0 truncate">
+                {createLabel ?? 'Создать'}
+                {search.trim() && <span className="font-normal text-muted-foreground"> «{search.trim()}»</span>}
+              </span>
+            </button>
+          )}
         </Command>
       </PopoverContent>
     </Popover>

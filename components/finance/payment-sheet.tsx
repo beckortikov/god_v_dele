@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Field, FieldGroup } from '@/components/erp/field'
 import { Combobox } from '@/components/erp/combobox'
 import { MoneyInput, type Currency } from '@/components/finance/money-input'
+import { QuickPersonDialog } from '@/components/finance/quick-person-dialog'
 import { useParticipantPayments, type Receipt } from '@/components/finance/use-ledger'
 import { MONTHS_RU, formatDate, formatMoney, todayISO } from '@/lib/format'
 import { remainder, tariffOf, toCents } from '@/lib/payment-schedule'
@@ -55,7 +56,7 @@ const amountText = (v: number) => (toCents(v) % 100 === 0 ? String(Math.round(v)
 export function PaymentSheet({
   open,
   onOpenChange,
-  participants,
+  participants: given,
   accounts,
   preset,
   onSaved,
@@ -74,6 +75,10 @@ export function PaymentSheet({
   const [saving, setSaving] = React.useState(false)
   const [errors, setErrors] = React.useState<Record<string, string>>({})
   const amountTouched = React.useRef(false)
+  // People created from this sheet, until the parent reloads its list
+  const [added, setAdded] = React.useState<Participant[]>([])
+  const [newPayer, setNewPayer] = React.useState<string | null>(null)
+  const participants = React.useMemo(() => [...given, ...added.filter(a => !given.some(p => p.id === a.id))], [given, added])
 
   const participant = participants.find(p => p.id === form.participant_id)
   const info = useParticipantPayments(open ? form.participant_id : null)
@@ -130,9 +135,9 @@ export function PaymentSheet({
     setForm(f => ({ ...f, amount: suggested && suggested > 0 ? amountText(suggested) : '' }))
   }, [open, infoReady, suggested, currency, form.participant_id, form.month, form.year])
 
-  const selectParticipant = (id: string) => {
+  const selectParticipant = (id: string, programId?: string) => {
     const p = participants.find(x => x.id === id)
-    const opts = accountsFor(accounts, p?.program_id)
+    const opts = accountsFor(accounts, programId ?? p?.program_id)
     setForm(f => ({
       ...f,
       participant_id: id,
@@ -264,9 +269,12 @@ export function PaymentSheet({
                   value={form.participant_id}
                   onChange={selectParticipant}
                   options={participantOptions}
-                  placeholder="Найдите участника"
+                  placeholder="Найдите участника или гостя"
                   searchPlaceholder="Имя или программа…"
+                  emptyText="Нет такого в базе"
                   invalid={!!errors.participant_id}
+                  createLabel="Новый участник или гость"
+                  onCreate={typed => setNewPayer(typed)}
                 />
               </Field>
 
@@ -399,6 +407,16 @@ export function PaymentSheet({
           </SheetFooter>
         </form>
       </SheetContent>
+      <QuickPersonDialog
+        open={newPayer !== null}
+        onOpenChange={o => !o && setNewPayer(null)}
+        initialName={newPayer ?? ''}
+        existing={participants as { id: string; name: string; phone?: string | null }[]}
+        onCreated={p => {
+          setAdded(a => [...a, { id: p.id, name: p.name, program_id: p.program_id, status: p.status, tariff: p.tariff, program: p.program ?? undefined }])
+          selectParticipant(p.id, p.program_id)
+        }}
+      />
     </Sheet>
   )
 }
