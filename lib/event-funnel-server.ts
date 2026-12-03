@@ -95,7 +95,7 @@ export function callerId(req: Request): string | null {
 const CALL_FIELDS = [
   'id', 'event_id', 'attendee_type', 'participant_id', 'participant_name', 'participant_phone', 'participant_email',
   'guest_name', 'guest_phone', 'guest_email', 'funnel_stage', 'next_contact_on', 'created_at', 'hunter_id', 'hunter_name',
-  'last_comment', 'comments_count', 'last_mark',
+  'last_comment', 'prev_comment', 'comments_count', 'last_mark',
 ] as const
 
 /** Attendees of an event with contacts, newest note and who put them on their current stage. */
@@ -126,6 +126,7 @@ export async function loadFunnel(req: Request, eventId: string, opts: { withMone
       participant_phone: participant?.phone || null,
       participant_email: participant?.email || null,
       last_comment: s?.last_comment ?? null,
+      prev_comment: s?.prev_comment ?? null,
       comments_count: s?.comments_count ?? 0,
       last_mark: s?.last_mark ?? null,
       hunter_id: item.hunter_id ?? null,

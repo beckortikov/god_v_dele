@@ -43,6 +43,8 @@ export interface Attendee {
   funnel_stage?: FunnelStage
   next_contact_on?: string | null
   last_comment?: Mark | null
+  /** The note before the newest one (the «Обзвон» table shows both). */
+  prev_comment?: Mark | null
   comments_count?: number
   /** Who put the person on their current stage, and when (migration 026). */
   last_mark?: Mark | null

@@ -64,9 +64,10 @@ describe('funnel helpers', () => {
       { attendee_id: 'b', body: 'only', author_name: null, created_at: '2026-11-01T10:00:00Z' },
     ])
     expect(m.get('a')?.last_comment).toMatchObject({ body: 'new', author_name: 'Анвар' })
+    expect(m.get('a')?.prev_comment).toMatchObject({ body: 'old' })
     expect(m.get('a')?.comments_count).toBe(2)
     expect(m.get('a')?.last_mark).toMatchObject({ kind: 'stage', author_name: 'Мадина' })
-    expect(m.get('b')).toMatchObject({ comments_count: 1, last_mark: null })
+    expect(m.get('b')).toMatchObject({ comments_count: 1, last_mark: null, prev_comment: null })
   })
 
   it('sums up who did the calling, counting each person once per outcome', () => {

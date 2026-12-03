@@ -86,17 +86,22 @@ const kindOf = (r: { kind?: HistoryKind | null }): HistoryKind => r.kind || 'not
 const newer = <T extends { created_at: string }>(a: T | null, b: T) => (!a || b.created_at > a.created_at ? b : a)
 
 /**
- * Per person: newest note and how many notes, and the newest mark (stage change or adding),
+ * Per person: the two newest notes and how many notes, and the newest mark (stage change or adding),
  * i.e. who put them on the stage they are on now.
  */
 export function summarizeHistory(rows: HistoryRow[]) {
-  const out = new Map<string, { last_comment: Mark | null; comments_count: number; last_mark: Mark | null }>()
+  const out = new Map<string, { last_comment: Mark | null; prev_comment: Mark | null; comments_count: number; last_mark: Mark | null }>()
   for (const r of rows) {
-    const cur = out.get(r.attendee_id) ?? { last_comment: null, comments_count: 0, last_mark: null }
+    const cur = out.get(r.attendee_id) ?? { last_comment: null, prev_comment: null, comments_count: 0, last_mark: null }
     const entry: Mark = { kind: kindOf(r), body: r.body, author_name: r.author_name, created_at: r.created_at }
     if (entry.kind === 'note') {
       cur.comments_count++
-      cur.last_comment = newer(cur.last_comment, entry)
+      if (!cur.last_comment || entry.created_at > cur.last_comment.created_at) {
+        cur.prev_comment = cur.last_comment
+        cur.last_comment = entry
+      } else {
+        cur.prev_comment = newer(cur.prev_comment, entry)
+      }
     } else if (entry.kind === 'stage' || entry.kind === 'added') {
       cur.last_mark = newer(cur.last_mark, entry)
     }

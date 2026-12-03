@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { toast } from 'sonner'
-import { ArrowLeft, ArrowRight, BarChart3, CalendarDays, Columns3, List, Pencil, Phone, PhoneCall, SearchX, SendHorizontal, Trash2, Users } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BarChart3, CalendarDays, Columns3, List, Table2, Pencil, Phone, PhoneCall, SearchX, SendHorizontal, Trash2, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatDate, formatNumber, todayISO } from '@/lib/format'
 import { Button } from '@/components/ui/button'
@@ -13,6 +13,7 @@ import { Segmented } from '@/components/erp/segmented'
 import { EmptyState } from '@/components/erp/empty-state'
 import { useConfirm } from '@/components/erp/confirm'
 import { CrmSearch, enterSends, useTouchKeyboard } from '@/components/crm/parts'
+import { CallTable, type TableSort } from '@/components/crm/calls-table'
 import { readPref, writePref } from '@/components/finance/types'
 import { funnelDot, type StageFilter } from '@/components/events/funnel-strip'
 import { commentTime, postComment } from '@/components/events/attendee-comments'
@@ -43,7 +44,7 @@ interface CallEvent {
 }
 
 type HunterFilter = 'all' | 'mine' | 'none' | string
-type View = 'list' | 'board'
+type View = 'list' | 'board' | 'table'
 
 const LAST_EVENT = 'calls-event'
 const VIEW_PREF = 'calls-view'
@@ -133,7 +134,12 @@ export function CallsPage() {
   const [query, setQuery] = React.useState('')
   const [stageFilter, setStageFilter] = React.useState<StageFilter>('all')
   const [hunter, setHunterState] = React.useState<HunterFilter | null>(null)
-  const [view, setViewState] = React.useState<View>(() => (readPref(VIEW_PREF) === 'board' ? 'board' : 'list'))
+  const [view, setViewState] = React.useState<View>(() => {
+    const v = readPref(VIEW_PREF)
+    return v === 'board' || v === 'table' ? v : 'list'
+  })
+  const [tableSort, setTableSort] = React.useState<TableSort>('queue')
+  const [tableDesc, setTableDesc] = React.useState(false)
   const [showStats, setShowStatsState] = React.useState(() => readPref(STATS_PREF) !== 'off')
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
   // Phones: the queue and the person take turns on screen
@@ -273,6 +279,34 @@ export function CallsPage() {
     setSelectedId(flat[i < 0 ? 0 : (i + 1) % flat.length].id)
   }
 
+  const stageBar = (
+    <div role="radiogroup" aria-label="Этап" className={cn('flex gap-1.5 overflow-x-auto pb-0.5 scrollbar-none', view === 'list' && '-mx-2.5 px-2.5')}>
+                    {stageChips.map(c => {
+                      const on = stageFilter === c.value
+                      return (
+                        <button
+                          key={c.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          onClick={() => {
+                            setStageFilter(on && c.value !== 'all' ? 'all' : c.value)
+                            setSelectedId(null)
+                          }}
+                          className={cn(
+                            'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30',
+                            on ? 'bg-foreground text-background' : 'bg-muted text-foreground/80 hover:bg-muted/70'
+                          )}
+                        >
+                          <span className={cn('size-1.5 rounded-full', on && c.value === 'all' ? 'bg-background' : c.dot)} />
+                          {c.label}
+                          <span className={cn('num', on ? 'opacity-80' : 'text-muted-foreground')}>{c.count}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+  )
+
   const loading = events === null || (eventId && rows === null)
   const nothing = !loading && (!events?.length || !all.length)
 
@@ -326,6 +360,7 @@ export function CallsPage() {
             options={[
               { value: 'list', label: (<><List className="size-3.5" /><span className="max-sm:sr-only">Список</span></>) },
               { value: 'board', label: (<><Columns3 className="size-3.5" /><span className="max-sm:sr-only">Доска</span></>) },
+              { value: 'table', label: (<><Table2 className="size-3.5" /><span className="max-sm:sr-only">Таблица</span></>) },
             ]}
           />
           <Button type="button" variant={showStats ? 'soft' : 'outline'} size="sm" className="hidden xl:inline-flex" aria-pressed={showStats} onClick={() => setShowStats(!showStats)}>
@@ -350,6 +385,42 @@ export function CallsPage() {
             title={events?.length ? 'В списке пока никого' : 'Мероприятий пока нет'}
             description="Людей в мероприятие добавляет финансист или администратор на странице «Оффлайн-события»"
           />
+        ) : view === 'table' && eventId ? (
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b bg-card px-3 py-2 sm:px-4">
+              <div className="w-full sm:w-72">
+                <CrmSearch value={query} onChange={v => { setQuery(v); setSelectedId(null) }} placeholder="Поиск: имя, телефон, комментарий" />
+              </div>
+              <div className="min-w-0 flex-1">{stageBar}</div>
+              <span className="num text-xs text-muted-foreground">{flat.length} чел.</span>
+            </div>
+            <CallTable
+              rows={flat}
+              eventId={eventId}
+              staff={staff}
+              me={me}
+              today={today}
+              selectedId={selectedId}
+              sort={tableSort}
+              desc={tableDesc}
+              onSort={k => {
+                if (k === tableSort && k !== 'queue') setTableDesc(d => !d)
+                else {
+                  setTableSort(k)
+                  setTableDesc(k === 'activity')
+                }
+              }}
+              onSelect={setSelectedId}
+              onPatch={patch}
+              onStagePatch={(a, st) => stagePatch(a, st, today)}
+              onNoted={() => load(eventId)}
+              onOpen={a => {
+                setView('list')
+                open(a)
+              }}
+              urlOf={attendeeUrl}
+            />
+          </div>
         ) : view === 'board' ? (
           <Board
             rows={searched}
@@ -369,31 +440,7 @@ export function CallsPage() {
               search={
                 <div className="space-y-2">
                   <CrmSearch value={query} onChange={v => { setQuery(v); setSelectedId(null) }} placeholder="Поиск: имя, телефон, комментарий" />
-                  <div role="radiogroup" aria-label="Этап" className="-mx-2.5 flex gap-1.5 overflow-x-auto px-2.5 pb-0.5 scrollbar-none">
-                    {stageChips.map(c => {
-                      const on = stageFilter === c.value
-                      return (
-                        <button
-                          key={c.value}
-                          type="button"
-                          role="radio"
-                          aria-checked={on}
-                          onClick={() => {
-                            setStageFilter(on && c.value !== 'all' ? 'all' : c.value)
-                            setSelectedId(null)
-                          }}
-                          className={cn(
-                            'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30',
-                            on ? 'bg-foreground text-background' : 'bg-muted text-foreground/80 hover:bg-muted/70'
-                          )}
-                        >
-                          <span className={cn('size-1.5 rounded-full', on && c.value === 'all' ? 'bg-background' : c.dot)} />
-                          {c.label}
-                          <span className={cn('num', on ? 'opacity-80' : 'text-muted-foreground')}>{c.count}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
+                  {stageBar}
                   {query.trim() && (
                     <p className="num px-1 text-xs text-muted-foreground">
                       {flat.length ? `Найдено: ${flat.length}` : 'Никого не нашлось'}
