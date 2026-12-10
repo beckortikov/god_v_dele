@@ -51,7 +51,7 @@ describe('getSections', () => {
 
   it('the CRM starts with tasks (no tick needed); its tools come with «Доступ к CRM», always for admin', () => {
     const crm = (r: UserRole, on: boolean) => getSections(r, on).find(s => s.id === 'crm')?.pages
-    const tools = ['instagram', 'calls', 'clients', 'funnel']
+    const tools = ['leads', 'instagram', 'calls', 'clients', 'funnel']
     expect(crm('admin', false)).toEqual(['manager-dashboard', ...tools])
     expect(crm('manager', false)).toEqual(['manager-dashboard', 'employee-dashboard'])
     expect(crm('manager', true)).toEqual(['manager-dashboard', 'employee-dashboard', ...tools])

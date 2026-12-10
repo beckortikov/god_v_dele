@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { participantSprintNotices, reviewQueueNotices, type OpenAssignment } from '@/lib/sprint-notices'
 import { isMissingSprintTable } from '@/app/api/sprints/_lib/store'
+import { crmAllowed } from '@/lib/crm-access'
+import { getSession } from '@/lib/session'
 import { PARTICIPANT_PAYMENTS_VISIBLE } from '@/lib/feature-flags'
 
 /**
@@ -24,6 +26,7 @@ export type NotificationKind =
   | 'sprint-rework'
   | 'sprint-due'
   | 'sprint-review'
+  | 'site-leads'
 
 export interface NotificationDetail {
   key: string
@@ -480,6 +483,26 @@ async function sprintReviewQueue(today: Date): Promise<AppNotification[]> {
   return reviewQueueNotices(data ?? [], localISO(today))
 }
 
+/** Requests from the site nobody has taken yet; only for people with «Доступ к CRM». */
+async function newSiteLeads(req: Request, now: Date): Promise<AppNotification[]> {
+  if (!(await crmAllowed(getSession(req)))) return []
+  const { data, error } = await db.from('site_leads').select('id, name, created_at').eq('status', 'new').order('created_at', { ascending: false }).limit(1000)
+  if (error) throw error
+  const rows = (data ?? []) as { id: string; name: string; created_at: string }[]
+  if (rows.length === 0) return []
+  return [
+    {
+      key: `site-leads:${rows[0].id}`,
+      kind: 'site-leads',
+      priority: 'high',
+      title: rows.length === 1 ? `Заявка с сайта: ${rows[0].name}` : `${rows.length} ${plural(rows.length, ['новая заявка', 'новые заявки', 'новых заявок'])} с сайта`,
+      subtitle: rows.length === 1 ? 'Ещё никто не взял в работу' : rows.slice(0, 3).map(r => r.name).join(', ') + (rows.length > 3 ? ' и другие' : ''),
+      time: agoLabel(rows[0].created_at, now),
+      page: 'leads',
+    },
+  ]
+}
+
 // ---------- handler ----------
 
 const PRIORITY_ORDER: Record<NotificationPriority, number> = { high: 0, normal: 1, low: 2 }
@@ -534,6 +557,8 @@ export async function GET(req: Request) {
         if (PARTICIPANT_PAYMENTS_VISIBLE) tasks.push(myDebt(participantId, now))
         break
     }
+
+    if (role !== 'participant') tasks.push(newSiteLeads(req, now))
 
     // One failing source should not hide the others
     const settled = await Promise.allSettled(tasks)

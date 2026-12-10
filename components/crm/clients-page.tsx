@@ -534,7 +534,21 @@ const EMPTY = { name: '', phone: '', city: '', source: 'С улицы', activity
  * «Новый клиент»: someone who came in person, called or was referred. Saved as a guest with what is
  * known about the business; «Сохранить и ещё» keeps the form open for the next person.
  */
-export function NewClientDialog({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved?: (id: string) => void }) {
+export function NewClientDialog({
+  open,
+  onClose,
+  onSaved,
+  initial,
+  onExisting,
+}: {
+  open: boolean
+  onClose: () => void
+  onSaved?: (id: string) => void
+  /** Already known about the person, e.g. from a request on the site. */
+  initial?: Partial<typeof EMPTY>
+  /** Offers the client found by the same phone instead of adding a new one. */
+  onExisting?: (id: string) => void
+}) {
   const [f, setF] = React.useState(EMPTY)
   const [eventId, setEventId] = React.useState('none')
   const [busy, setBusy] = React.useState(false)
@@ -548,10 +562,11 @@ export function NewClientDialog({ open, onClose, onSaved }: { open: boolean; onC
 
   React.useEffect(() => {
     if (open) {
-      setF(EMPTY)
+      setF({ ...EMPTY, ...initial })
       setEventId('none')
       setDuplicate(null)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
   const save = async (more: boolean, force = false) => {
@@ -625,9 +640,24 @@ export function NewClientDialog({ open, onClose, onSaved }: { open: boolean; onC
                 <p>
                   С этим номером уже есть клиент: <b>{duplicate.name}</b>
                 </p>
-                <Button type="button" size="sm" variant="outline" className="mt-2" disabled={busy} onClick={() => save(false, true)}>
-                  Всё равно добавить нового
-                </Button>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {onExisting && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => {
+                        onExisting(duplicate.id)
+                        onClose()
+                      }}
+                    >
+                      Это он(а), связать
+                    </Button>
+                  )}
+                  <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => save(false, true)}>
+                    Всё равно добавить нового
+                  </Button>
+                </div>
               </div>
             </div>
           )}
@@ -683,9 +713,11 @@ export function NewClientDialog({ open, onClose, onSaved }: { open: boolean; onC
             Отмена
           </Button>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" disabled={busy || !f.name.trim()} onClick={() => save(true)}>
-              Сохранить и ещё
-            </Button>
+            {!initial && (
+              <Button type="button" variant="outline" disabled={busy || !f.name.trim()} onClick={() => save(true)}>
+                Сохранить и ещё
+              </Button>
+            )}
             <Button type="submit" form="new-client" disabled={busy || !f.name.trim()}>
               {busy ? 'Сохраняем…' : 'Сохранить'}
             </Button>

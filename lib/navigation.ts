@@ -32,6 +32,7 @@ import {
   Filter,
   Instagram,
   Contact,
+  Inbox,
   ListTodo,
   Headset,
   type LucideIcon,
@@ -43,7 +44,7 @@ export type PageType =
   | 'hr-dashboard' | 'employees' | 'schedule' | 'payroll' | 'vacations' | 'timesheet'
   | 'users' | 'employee-dashboard' | 'manager-dashboard'
   | 'analytics' | 'audit' | 'my-payments'
-  | 'sprints' | 'plans' | 'my-sprint' | 'my-plan' | 'my-today' | 'my-profile' | 'lessons' | 'calls' | 'funnel' | 'instagram' | 'clients'
+  | 'sprints' | 'plans' | 'my-sprint' | 'my-plan' | 'my-today' | 'my-profile' | 'lessons' | 'calls' | 'funnel' | 'instagram' | 'clients' | 'leads'
 
 export type UserRole = 'admin' | 'finance' | 'employee' | 'manager' | 'wheels_manager' | 'participant'
 
@@ -95,6 +96,7 @@ export const PAGES: Record<PageType, NavPage> = {
   calls: { id: 'calls', label: 'Обзвон', title: 'Обзвон', description: 'Кого пригласить на мероприятие: этапы, комментарии и кто что отметил', icon: PhoneCall },
   instagram: { id: 'instagram', label: 'Instagram', title: 'Instagram', description: 'Директ и комментарии @god_v_dele: ответы, этапы и «Завести в базу»', icon: Instagram },
   clients: { id: 'clients', label: 'Клиенты', title: 'Клиенты', description: 'База клиентов: быстро добавить человека с улицы, по звонку или рекомендации', icon: Contact },
+  leads: { id: 'leads', label: 'Заявки', title: 'Заявки с сайта', description: 'Кто оставил имя и телефон на сайте: позвонить, отметить и завести в базу', icon: Inbox },
   funnel: { id: 'funnel', label: 'Воронка', title: 'Воронка', description: 'Сколько людей дошло до каждого этапа: по мероприятиям и хантерам', icon: Filter },
   'my-plan': { id: 'my-plan', label: 'Мой план', title: 'Операционный план', description: 'Видение, направления, микро-цели и действия со сроками и ценой слова', icon: ClipboardList },
 }
@@ -121,7 +123,7 @@ const TASK_PAGES: Record<UserRole, PageType[]> = {
 }
 
 /** CRM tools that need «Доступ к CRM» (admin always has it). */
-const CRM_TOOLS: PageType[] = ['instagram', 'calls', 'clients', 'funnel']
+const CRM_TOOLS: PageType[] = ['leads', 'instagram', 'calls', 'clients', 'funnel']
 
 function crmSection(role: UserRole, crm: boolean): NavSection[] {
   const pages = [...TASK_PAGES[role], ...(crm || role === 'admin' ? CRM_TOOLS : [])]
