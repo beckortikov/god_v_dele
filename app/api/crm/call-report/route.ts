@@ -4,6 +4,8 @@ import { getSession } from '@/lib/session'
 import { generateCode, getBotUsername, isTelegramConfigured } from '@/lib/telegram'
 import { isTime, localNow } from '@/lib/call-report'
 import { LINK_TTL_MS, eventReport, groupProblem, readSettings, sendProblem, sendToGroup, writeSettings } from '@/lib/call-report-server'
+import { isDay } from '@/lib/day-reports'
+import { dayReportMessage } from '@/lib/day-reports-server'
 import { igRoute, ok } from '../instagram/_lib'
 
 export const dynamic = 'force-dynamic'
@@ -30,24 +32,27 @@ async function state(req: Request) {
   }
 }
 
-const reportOf = async (eventId: unknown) => {
+/** The text to send: the sales team's day when `sales` is a date, otherwise the event's calling. */
+const reportOf = async (eventId: unknown, sales: unknown) => {
+  if (isDay(sales)) return dayReportMessage(sales, (await readSettings()).hidden_user_ids ?? [])
   const html = typeof eventId === 'string' && eventId ? await eventReport(eventId) : null
   if (!html) throw new CrmError('Мероприятие не найдено', 404)
   return html
 }
 
-/** GET ?event_id → where reports go and the text as it would be sent now. */
+/** GET ?event_id or ?sales=YYYY-MM-DD → where reports go and the text as it would be sent now. */
 export async function GET(req: Request) {
   return route(req, 'call report', async () => {
     const current = await readSettings()
     const problem = current.chat_id && isTelegramConfigured() ? await groupProblem(current) : null
-    const preview = await reportOf(new URL(req.url).searchParams.get('event_id'))
+    const q = new URL(req.url).searchParams
+    const preview = await reportOf(q.get('event_id'), q.get('sales'))
     return ok({ data: { ...(await state(req)), problem, preview } })
   })
 }
 
 /**
- * POST { action: 'send', event_id } → sends now;
+ * POST { action: 'send', event_id | sales } → sends now;
  * { action: 'link' } → a one-time command for the group; { action: 'unlink' } → stops;
  * { action: 'schedule', daily, send_at } → the daily report.
  */
@@ -57,7 +62,7 @@ export async function POST(req: Request) {
     if (body.action === 'send') {
       const s = await readSettings()
       if (!s.chat_id) throw new CrmError('Сначала подключите группу', 409)
-      const html = await reportOf(body.event_id)
+      const html = await reportOf(body.event_id, body.sales)
       try {
         await sendToGroup(s, html)
       } catch (e) {

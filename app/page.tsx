@@ -21,6 +21,7 @@ const IncomeExpensesPage = dynamic(() => import('@/components/income-expenses-pa
 const PlanFactPage = dynamic(() => import('@/components/plan-fact-page').then(m => m.PlanFactPage), { loading: PageSpinner })
 const CallsPage = dynamic(() => import('@/components/crm/calls-page').then(m => m.CallsPage), { loading: PageSpinner })
 const InstagramPage = dynamic(() => import('@/components/crm/instagram-page').then(m => m.InstagramPage), { loading: PageSpinner })
+const DayReportPage = dynamic(() => import('@/components/crm/day-report-page').then(m => m.DayReportPage), { loading: PageSpinner })
 const LeadsPage = dynamic(() => import('@/components/crm/leads-page').then(m => m.LeadsPage), { loading: PageSpinner })
 const ClientsPage = dynamic(() => import('@/components/crm/clients-page').then(m => m.ClientsPage), { loading: PageSpinner })
 const FunnelPage = dynamic(() => import('@/components/crm/funnel-page').then(m => m.FunnelPage), { loading: PageSpinner })
@@ -216,6 +217,7 @@ function PageRouter({ session }: { session: SessionUser }) {
     case 'calls': return <CallsPage />
     case 'funnel': return <FunnelPage team={session.role === 'admin' || session.role === 'finance'} />
     case 'instagram': return <InstagramPage />
+    case 'day-report': return <DayReportPage />
     case 'leads': return <LeadsPage />
     case 'clients': return <ClientsPage />
     case 'balance': return <BalanceForecastPage />

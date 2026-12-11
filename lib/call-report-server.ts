@@ -6,6 +6,7 @@
  */
 import { db } from '@/lib/db'
 import { buildReport, localDayStart, localNow, reportHtml, type ReportHistory, type ReportPerson } from '@/lib/call-report'
+import { dailyMessage } from '@/lib/day-reports-server'
 import { TelegramApiError, getBotUsername, isValidCode, parseCommand, sendMessage, tg, type TgUpdate } from '@/lib/telegram'
 
 const TABLE = 'call_report_settings'
@@ -99,7 +100,7 @@ export function sendProblem(e: unknown): string {
 
 /**
  * Daily send, called every few minutes by a timer. Sends once a day after `send_at`:
- * one message per upcoming event with people in the list.
+ * the sales team's day first, then one message per upcoming event with people in the list.
  */
 export async function sendDaily(now = new Date()): Promise<{ sent: number; skipped?: string }> {
   const s = await readSettings()
@@ -114,6 +115,11 @@ export async function sendDaily(now = new Date()): Promise<{ sent: number; skipp
 
   let sent = 0
   try {
+    const sales = await dailyMessage(now, s.hidden_user_ids ?? [])
+    if (sales) {
+      await sendToGroup(s, sales)
+      sent++
+    }
     const { data: events, error: eErr } = await db.from('offline_events').select('id, status').gte('event_date', today).neq('status', 'cancelled').order('event_date', { ascending: true })
     if (eErr) throw eErr
     for (const e of events as { id: string }[]) {

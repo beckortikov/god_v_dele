@@ -123,15 +123,21 @@ describe('sending', () => {
     expect(calls[0].body).not.toHaveProperty('message_thread_id')
   })
 
-  it('goes out once a day after the chosen time, only for upcoming events with people', async () => {
+  it('goes out once a day after the chosen time, the sales day first, then upcoming events with people', async () => {
     fake.rows('offline_events').push({ id: 'empty', name: 'Пусто', event_date: '2027-01-01', status: 'planned' }, { id: 'past', name: 'Было', event_date: '2026-01-01', status: 'planned' })
     const at = (t: string) => new Date(`2026-12-11T${t}:00+05:00`)
     expect(await sendDaily(at('21:00'))).toMatchObject({ sent: 0 })
     Object.assign(settings(), { chat_id: -1001, daily: true })
     expect(await sendDaily(at('19:50'))).toMatchObject({ skipped: 'early' })
-    expect(await sendDaily(at('20:00'))).toEqual({ sent: 1 })
+    expect(await sendDaily(at('20:00'))).toEqual({ sent: 2 })
     expect(await sendDaily(at('20:10'))).toMatchObject({ skipped: 'done' })
-    expect(calls).toHaveLength(1)
+    expect(calls.map(c => String(c.body.text).split('\n')[0])).toEqual(['📊 <b>Отдел продаж</b>', expect.stringContaining('📞')])
+  })
+
+  it('a Sunday without reports brings no sales message', async () => {
+    Object.assign(settings(), { chat_id: -1001, daily: true })
+    expect(await sendDaily(new Date('2026-12-13T20:00:00+05:00'))).toEqual({ sent: 1 })
+    expect(calls[0].body.text).toContain('📞')
   })
 
   it('tries again when nothing could be sent', async () => {

@@ -60,10 +60,10 @@ export function buildReport(event: CallReport['event'], people: ReportPerson[], 
   return { event, total: people.length, called: people.length - counts.new, counts, hunters, today, todayPeople: todayList.length, todayCounts: countStages(todayList) }
 }
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+export const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const ruDate = (iso: string) => iso.slice(0, 10).split('-').reverse().join('.')
 const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря']
-const dayMonth = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`
+export const dayMonth = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`
 
 /** Good news first. The emoji stand for the stage in the hunters' lines, so the list at the top is also the legend. */
 const LINES: { stage: FunnelStage; mark: string; label: string }[] = [
@@ -82,7 +82,7 @@ export function reportHtml(r: CallReport, at: string): string {
   // A full bar only when everyone is called
   const filled = r.total ? Math.floor((r.called / r.total) * BAR) : 0
   const lines = [
-    `📞 <b>${esc(r.event.name)}</b>`,
+    `📞 <b>${escapeHtml(r.event.name)}</b>`,
     `Обзвон на ${dayMonth(at)}, ${at.slice(11, 16)}`,
     ...(r.event.event_date ? [`Мероприятие ${ruDate(r.event.event_date)}`] : []),
     '',
@@ -95,14 +95,14 @@ export function reportHtml(r: CallReport, at: string): string {
   if (r.hunters.length) {
     lines.push('', '👥 <b>ХАНТЕРЫ</b>')
     for (const h of r.hunters) {
-      lines.push('', `<b>${esc(h.name ?? 'Без хантера')}</b> · ${h.called} из ${h.total}`)
+      lines.push('', `<b>${escapeHtml(h.name ?? 'Без хантера')}</b> · ${h.called} из ${h.total}`)
       lines.push(marks(h.counts))
     }
   }
   lines.push('', `📅 <b>ЗА СЕГОДНЯ</b>${r.today.length ? ` · ${r.todayPeople} чел.` : ''}`)
   if (!r.today.length) lines.push('Отметок и комментариев не было')
   else lines.push(...LINES.filter(l => r.todayCounts[l.stage]).map(l => `${l.mark} ${l.label} — <b>${r.todayCounts[l.stage]}</b>`))
-  for (const t of r.today) lines.push('', `<b>${esc(t.name)}</b> · ${t.people} чел.`, marks(t.counts))
+  for (const t of r.today) lines.push('', `<b>${escapeHtml(t.name)}</b> · ${t.people} чел.`, marks(t.counts))
   // Telegram takes at most 4096 characters; a whole line is dropped so no tag is cut in half
   if (lines.join('\n').length <= 4000) return lines.join('\n')
   while (lines.join('\n').length > 3990) lines.pop()

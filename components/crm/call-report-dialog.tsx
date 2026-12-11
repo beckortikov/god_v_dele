@@ -46,8 +46,8 @@ function Preview({ html }: { html: string }) {
   })
 }
 
-/** «Отчёт»: how the calling goes, sent to a Telegram group or topic now or every day. */
-export function CallReportDialog({ eventId, onClose }: { eventId: string; onClose: () => void }) {
+/** «Отчёт»: how the calling goes, or the sales team's day (`sales`, a date), sent to a Telegram group or topic now or every day. */
+export function CallReportDialog({ eventId, sales, onClose }: { eventId?: string; sales?: string; onClose: () => void }) {
   const [data, setData] = React.useState<State | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [command, setCommand] = React.useState<string | null>(null)
@@ -58,7 +58,7 @@ export function CallReportDialog({ eventId, onClose }: { eventId: string; onClos
 
   const load = React.useCallback(async () => {
     try {
-      const d = await api<State>(`${URL_}?event_id=${eventId}`)
+      const d = await api<State>(`${URL_}?${sales ? `sales=${sales}` : `event_id=${eventId}`}`)
       setData(d)
       setError(null)
       return d
@@ -66,7 +66,7 @@ export function CallReportDialog({ eventId, onClose }: { eventId: string; onClos
       setError((e as Error).message)
       return null
     }
-  }, [eventId])
+  }, [eventId, sales])
   React.useEffect(() => {
     load().then(d => d && setTime(d.send_at))
   }, [load])
@@ -116,8 +116,8 @@ export function CallReportDialog({ eventId, onClose }: { eventId: string; onClos
     <Dialog open onOpenChange={o => !o && onClose()}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Отчёт по обзвону</DialogTitle>
-          <DialogDescription>Цифры по этапам и хантерам в группу Telegram. Имён и телефонов клиентов в отчёте нет</DialogDescription>
+          <DialogTitle>{sales ? 'Отчёт отдела продаж' : 'Отчёт по обзвону'}</DialogTitle>
+          <DialogDescription>{sales ? 'Цифры за день в группу Telegram. Комментарии сотрудников туда не попадают' : 'Цифры по этапам и хантерам в группу Telegram. Имён и телефонов клиентов в отчёте нет'}</DialogDescription>
         </DialogHeader>
         {error && !data ? (
           <p className="text-sm text-destructive">{error}</p>
@@ -211,7 +211,7 @@ export function CallReportDialog({ eventId, onClose }: { eventId: string; onClos
           </div>
         )}
         <DialogFooter>
-          <Button type="button" disabled={busy || !data?.linked || !!command} onClick={() => run({ action: 'send', event_id: eventId }, () => toast.success('Отчёт отправлен в группу'))}>
+          <Button type="button" disabled={busy || !data?.linked || !!command} onClick={() => run({ action: 'send', event_id: eventId, sales }, () => toast.success('Отчёт отправлен в группу'))}>
             <Send /> Отправить сейчас
           </Button>
         </DialogFooter>
