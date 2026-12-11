@@ -46,9 +46,9 @@ const zero = (): Auto => ({ ...(Object.fromEntries(METRICS.map(m => [m.id, 0])) 
  * - calls: people with a mark, except those only written to;
  * - messages: people with a comment about a message;
  * - leads: people added to a list;
- * - new sales: people on «Оплатил» at the end of the day for the first time;
- * - prepayment or full: by the day's comments, then by the money on the card; `unclear` ones count as full.
- *   A comment «доплатил», «оплатил» on someone who paid earlier is one more payment.
+ * - new sales: people on «Частичная оплата» or «Оплатил» at the end of the day for the first time;
+ * - prepayment or full: by the stage, then the day's comments, then the money on the card; `unclear` ones count as full.
+ *   «Частичная оплата» → «Оплатил», or a comment «доплатил», «оплатил» on someone who paid earlier, is one more payment.
  */
 export function autoNumbers(history: ReportHistory[], money: Map<string, Money> = new Map()): Record<string, Auto> {
   const out: Record<string, Auto> = {}
@@ -64,6 +64,8 @@ export function autoNumbers(history: ReportHistory[], money: Map<string, Money> 
       days.set(d, [...(days.get(d) ?? []), r])
     }
     let everPaid = false
+    // The stage at the end of the previous day with marks
+    let stage = ''
     for (const [day, list] of days) {
       const authors = new Set(list.map(r => r.author_id).filter((v): v is string => !!v))
       for (const author of authors) {
@@ -80,7 +82,9 @@ export function autoNumbers(history: ReportHistory[], money: Map<string, Money> 
 
       const moves = list.filter(r => r.kind === 'stage' || r.kind === 'added')
       const last = moves.at(-1)
-      const paidNow = !!last && splitChange(last.body).to === 'paid'
+      const before = stage
+      if (last) stage = splitChange(last.body).to
+      const paidNow = !!last && (stage === 'paid' || stage === 'partial')
       const notes = list.filter(r => r.author_id && (r.kind ?? 'note') === 'note')
       const text = notes.map(r => r.body).join('\n')
       const payment = notes.find(r => PAID.test(r.body))
@@ -91,11 +95,13 @@ export function autoNumbers(history: ReportHistory[], money: Map<string, Money> 
         const n = at(last.author_id, day)
         const m = money.get(person)
         n.new_sales++
-        if (PART.test(text) || (!payment && m && m.received > 0 && m.received < m.price)) n.prepayments++
+        if (stage === 'partial' || PART.test(text) || (!payment && m && m.received > 0 && m.received < m.price)) n.prepayments++
         else {
           n.full_payments++
           if (!payment && !(m && m.received > 0)) n.unclear++
         }
+      } else if (before === 'partial' && stage === 'paid' && last?.author_id) {
+        at(last.author_id, day).full_payments++
       } else if (everPaid && payment) {
         at(payment.author_id!, day)[PART.test(payment.body) && !/доплат|остат|оставш|остальн|doplat/i.test(payment.body) ? 'prepayments' : 'full_payments']++
       }

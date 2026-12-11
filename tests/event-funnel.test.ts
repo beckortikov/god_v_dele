@@ -35,6 +35,15 @@ describe('funnel helpers', () => {
     expect(stageAfterPayment('thinking', 0)).toBe('thinking')
   })
 
+  it('a payment below the price is «Частичная оплата» until the rest comes', () => {
+    expect(stageAfterPayment('going', 500, 2000)).toBe('partial')
+    expect(stageAfterPayment('partial', 2000, 2000)).toBe('paid')
+    expect(stageAfterPayment('partial', 1999.99, 2000)).toBe('paid')
+    expect(stageAfterPayment('partial', 500)).toBe('partial')
+    expect(stageAfterPayment('paid', 500, 2000)).toBe('paid')
+    expect(stageAfterPayment('declined', 500, 2000)).toBe('declined')
+  })
+
   it('parses comments and callback dates', () => {
     expect(parseCommentBody('  перезвонить после зарплаты ')).toBe('перезвонить после зарплаты')
     expect(parseCommentBody('   ')).toBeNull()

@@ -13,6 +13,7 @@ export const funnelDot: Record<FunnelVariant, string> = {
   warning: 'bg-warning',
   default: 'bg-primary',
   info: 'bg-info',
+  teal: 'bg-[oklch(0.6_0.1_185)]',
   success: 'bg-success',
   destructive: 'bg-destructive',
 }
@@ -36,7 +37,7 @@ export function FunnelStrip({
 }) {
   const toggle = (v: StageFilter) => onChange(value === v ? 'all' : v)
   return (
-    <div role="group" aria-label="Этапы приглашения" className="-mx-3 mb-3 flex snap-x scroll-px-3 gap-1.5 overflow-x-auto px-3 scrollbar-none sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 lg:grid-cols-7">
+    <div role="group" aria-label="Этапы приглашения" className="-mx-3 mb-3 flex snap-x scroll-px-3 gap-1.5 overflow-x-auto px-3 scrollbar-none sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 lg:grid-cols-8">
       {FUNNEL.map(s => {
         const n = counts[s.value] ?? 0
         const active = value === s.value

@@ -45,15 +45,16 @@ export async function GET(
         if (attendeesError) throw attendeesError
 
         // Plan vs fact (migration 034): the planned price of everyone who has not declined,
-        // what they still owe, and who is marked «Оплатил» without an amount entered
+        // what they still owe, and who is marked as paid (fully or in part) without an amount entered
         const live = attendees.filter((a: any) => a.funnel_stage !== 'declined')
+        const paidStage = (a: any) => a.funnel_stage === 'paid' || a.funnel_stage === 'partial'
         const money = (v: unknown) => Number(v) || 0
         const plan = {
             planned: Math.round(live.reduce((t: number, a: any) => t + money(a.price), 0) * 100) / 100,
             expected_left: Math.round(live.reduce((t: number, a: any) => t + Math.max(0, money(a.price) - money(a.payment_received)), 0) * 100) / 100,
             priced: live.filter((a: any) => money(a.price) > 0).length,
-            paid_count: attendees.filter((a: any) => a.funnel_stage === 'paid' || money(a.payment_received) > 0).length,
-            paid_without_amount: attendees.filter((a: any) => a.funnel_stage === 'paid' && money(a.payment_received) <= 0).length,
+            paid_count: attendees.filter((a: any) => paidStage(a) || money(a.payment_received) > 0).length,
+            paid_without_amount: attendees.filter((a: any) => paidStage(a) && money(a.payment_received) <= 0).length,
         }
 
         let guestPayments = 0

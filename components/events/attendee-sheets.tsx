@@ -18,7 +18,7 @@ import { todayISO } from '@/lib/format'
 import { readPref, writePref } from '@/components/finance/types'
 import { ChipGroup, CheckMark } from '@/components/events/parts'
 import { AttendeeComments, postComment } from '@/components/events/attendee-comments'
-import { FUNNEL, stageAfterPayment, type FunnelStage } from '@/lib/event-funnel'
+import { FUNNEL, funnelOf, stageAfterPayment, type FunnelStage } from '@/lib/event-funnel'
 import {
   ATTENDANCE,
   EVENT_DEFAULT_RATE,
@@ -490,7 +490,7 @@ export function EditAttendeeSheet({
 
     setSaving(true)
     try {
-      const finalStage = stageAfterPayment(stage, money.finalAmountUSD)
+      const finalStage = stageAfterPayment(stage, money.finalAmountUSD, plan.finalAmountUSD)
       const body: Record<string, unknown> = {
         funnel_stage: finalStage,
         // nothing left to chase once the person has paid or declined
@@ -527,6 +527,8 @@ export function EditAttendeeSheet({
       setSaving(false)
     }
   }
+
+  const stageAfter = stageAfterPayment(stage, convert(amount, currency, rate)?.finalAmountUSD ?? 0, convert(price, priceCurrency, priceRate)?.finalAmountUSD ?? 0)
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -634,8 +636,8 @@ export function EditAttendeeSheet({
                 hint={
                   errors.amount ? (
                     <span className="text-destructive">{errors.amount}</span>
-                  ) : stageAfterPayment(stage, Number(amount) || 0) !== stage ? (
-                    'При сохранении этап станет «Оплатил»'
+                  ) : stageAfter !== stage ? (
+                    `При сохранении этап станет «${funnelOf(stageAfter).label}»`
                   ) : undefined
                 }
               >

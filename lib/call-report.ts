@@ -68,6 +68,7 @@ export const dayMonth = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[N
 /** Good news first. The emoji stand for the stage in the hunters' lines, so the list at the top is also the legend. */
 const LINES: { stage: FunnelStage; mark: string; label: string }[] = [
   { stage: 'paid', mark: '✅', label: 'Оплатили' },
+  { stage: 'partial', mark: '💵', label: 'Частичная оплата' },
   { stage: 'going', mark: '✈️', label: 'Поедут' },
   { stage: 'thinking', mark: '🤔', label: 'Думают' },
   { stage: 'no_answer', mark: '📵', label: 'Не дозвонились' },

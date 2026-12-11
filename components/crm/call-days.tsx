@@ -26,6 +26,7 @@ type Period = '7' | '30' | 'all'
 /** Same order as in the Telegram report: good news first. */
 const COLS: { stage: FunnelStage; label: string }[] = [
   { stage: 'paid', label: 'Оплатили' },
+  { stage: 'partial', label: 'Частично' },
   { stage: 'going', label: 'Поедут' },
   { stage: 'thinking', label: 'Думают' },
   { stage: 'no_answer', label: 'Не дозвонились' },
@@ -168,7 +169,7 @@ function StatTable({ title, hint, first, children }: { title: string; hint: stri
         <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[46rem] table-fixed text-sm">
+        <table className="w-full min-w-[52rem] table-fixed text-sm">
           <colgroup>
             <col className="w-52" />
             <col className="w-32" />

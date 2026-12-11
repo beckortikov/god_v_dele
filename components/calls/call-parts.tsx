@@ -31,6 +31,7 @@ const CURRENT: Record<FunnelVariant, string> = {
   warning: 'bg-warning-soft text-[color-mix(in_oklch,var(--warning)_75%,var(--foreground))] ring-1 ring-warning/40',
   default: 'bg-primary-soft text-primary-soft-foreground ring-1 ring-primary/30',
   info: 'bg-info-soft text-info ring-1 ring-info/30',
+  teal: 'bg-[oklch(0.6_0.1_185)]/15 text-[color-mix(in_oklch,oklch(0.6_0.1_185)_75%,var(--foreground))] ring-1 ring-[oklch(0.6_0.1_185)]/30',
   success: 'bg-success-soft text-success ring-1 ring-success/30',
   destructive: 'bg-destructive-soft text-destructive ring-1 ring-destructive/30',
 }
@@ -66,10 +67,10 @@ export function StageStepper({ value, onChange, name }: { value: FunnelStage; on
       </button>
     )
   }
-  // phones: two rows of three, every step visible; wider screens: one row, «Не поедет» apart
+  // phones: rows of three, every step visible; wider screens: one row (it wraps when narrow), «Не поедет» apart
   return (
-    <div role="radiogroup" aria-label={`Этап: ${name}`} className="grid grid-cols-3 gap-0.5 rounded-lg bg-muted p-0.5 sm:flex sm:w-fit sm:items-center sm:gap-1 sm:bg-transparent sm:p-0">
-      <div className="contents sm:flex sm:items-center sm:gap-0.5 sm:rounded-lg sm:bg-muted sm:p-0.5">{MAIN.map((s, i) => step(s, i))}</div>
+    <div role="radiogroup" aria-label={`Этап: ${name}`} className="grid grid-cols-3 gap-0.5 rounded-lg bg-muted p-0.5 sm:flex sm:w-fit sm:max-w-full sm:flex-wrap sm:items-center sm:gap-1 sm:bg-transparent sm:p-0">
+      <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-0.5 sm:rounded-lg sm:bg-muted sm:p-0.5">{MAIN.map((s, i) => step(s, i))}</div>
       <div className="contents sm:flex sm:items-center sm:rounded-lg sm:bg-muted sm:p-0.5">{step(DECLINED, null)}</div>
     </div>
   )

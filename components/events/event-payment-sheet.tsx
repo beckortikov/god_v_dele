@@ -99,7 +99,7 @@ export function EventPaymentSheet({
       const note = notes.trim()
       let res: Response
       if (attendee) {
-        const stage = stageAfterPayment(attendee.funnel_stage ?? 'new', pay.payment_received)
+        const stage = stageAfterPayment(attendee.funnel_stage ?? 'new', pay.payment_received, num(attendee.price))
         res = await fetch(`/api/offline-events/${eventId}/attendees/${attendee.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },

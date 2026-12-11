@@ -4,16 +4,17 @@
  * the app only keeps track. Stored values are English, labels Russian (migration 025).
  */
 
-export const FUNNEL_STAGES = ['new', 'no_answer', 'thinking', 'going', 'paid', 'declined'] as const
+export const FUNNEL_STAGES = ['new', 'no_answer', 'thinking', 'going', 'partial', 'paid', 'declined'] as const
 export type FunnelStage = (typeof FUNNEL_STAGES)[number]
 
-export type FunnelVariant = 'secondary' | 'warning' | 'default' | 'info' | 'success' | 'destructive'
+export type FunnelVariant = 'secondary' | 'warning' | 'default' | 'info' | 'teal' | 'success' | 'destructive'
 
 export const FUNNEL: { value: FunnelStage; label: string; variant: FunnelVariant }[] = [
   { value: 'new', label: 'Не звонили', variant: 'secondary' },
   { value: 'no_answer', label: 'Не дозвонились', variant: 'warning' },
   { value: 'thinking', label: 'Думает', variant: 'default' },
   { value: 'going', label: 'Поедет', variant: 'info' },
+  { value: 'partial', label: 'Частичная оплата', variant: 'teal' },
   { value: 'paid', label: 'Оплатил', variant: 'success' },
   { value: 'declined', label: 'Не поедет', variant: 'destructive' },
 ]
@@ -22,10 +23,16 @@ export const isFunnelStage = (v: unknown): v is FunnelStage => typeof v === 'str
 
 export const funnelOf = (v: string | null | undefined) => FUNNEL.find(s => s.value === v) ?? FUNNEL[0]
 
-/** A payment moves anyone still in the funnel to «Оплатил»; «Не поедет» stays as the user set it. */
-export function stageAfterPayment(stage: FunnelStage, paidUsd: number): FunnelStage {
-  if (paidUsd > 0 && (stage === 'new' || stage === 'no_answer' || stage === 'thinking' || stage === 'going')) return 'paid'
-  return stage
+/**
+ * A payment moves anyone still in the funnel to «Оплатил», or to «Частичная оплата» when it is less than the
+ * price. «Не поедет» and «Оплатил» stay as the user set them. Without a price any payment is a full one,
+ * except for someone already marked as having paid a part.
+ */
+export function stageAfterPayment(stage: FunnelStage, paidUsd: number, priceUsd = 0): FunnelStage {
+  if (!(paidUsd > 0) || stage === 'declined' || stage === 'paid') return stage
+  // A cent is lost when somoni are converted
+  if (priceUsd > 0) return paidUsd + 0.011 < priceUsd ? 'partial' : 'paid'
+  return stage === 'partial' ? 'partial' : 'paid'
 }
 
 export const COMMENT_MAX = 2000
@@ -122,7 +129,7 @@ export interface TeamRow {
   notes: number
   /** stage changes made */
   marks: number
-  /** different people this employee moved to the stage */
+  /** different people this employee moved to the stage; `paid` includes a part of the price */
   going: number
   paid: number
   declined: number
@@ -150,7 +157,7 @@ export function teamSummary(rows: HistoryRow[]): TeamRow[] {
       t.marks++
       const to = splitChange(r.body).to
       if (to === 'going') t.going.add(r.attendee_id)
-      if (to === 'paid') t.paid.add(r.attendee_id)
+      if (to === 'paid' || to === 'partial') t.paid.add(r.attendee_id)
       if (to === 'declined') t.declined.add(r.attendee_id)
     }
     by.set(name, t)

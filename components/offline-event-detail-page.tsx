@@ -1092,7 +1092,7 @@ function FinancePanel({
         )}
         {!!summary?.plan?.paid_without_amount && (
           <p className="border-b py-2 pl-3 text-xs text-[color-mix(in_oklch,var(--warning)_75%,var(--foreground))]">
-            {formatNumber(summary.plan.paid_without_amount)} {plural(summary.plan.paid_without_amount, ['человек отмечен', 'человека отмечены', 'человек отмечены'])} «Оплатил», но сумма оплаты не внесена
+            {formatNumber(summary.plan.paid_without_amount)} {plural(summary.plan.paid_without_amount, ['человек отмечен', 'человека отмечены', 'человек отмечены'])} оплатившими, но сумма оплаты не внесена
           </p>
         )}
         {line('Расходы', spent, { strong: true })}

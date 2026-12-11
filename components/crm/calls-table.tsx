@@ -25,6 +25,7 @@ const PILL: Record<FunnelVariant, string> = {
   warning: 'bg-warning-soft text-[color-mix(in_oklch,var(--warning)_75%,var(--foreground))]',
   default: 'bg-primary-soft text-primary-soft-foreground',
   info: 'bg-info-soft text-info',
+  teal: 'bg-[oklch(0.6_0.1_185)]/15 text-[color-mix(in_oklch,oklch(0.6_0.1_185)_75%,var(--foreground))]',
   success: 'bg-success-soft text-success',
   destructive: 'bg-destructive-soft text-destructive',
 }
@@ -172,7 +173,7 @@ export function CallTable({
         <colgroup>
           <col className="w-10" />
           <col className="w-52" />
-          <col className="w-40" />
+          <col className="w-44" />
           <col className="w-32" />
           <col className="w-24" />
           <col />

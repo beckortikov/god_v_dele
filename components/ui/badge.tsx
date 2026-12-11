@@ -18,6 +18,7 @@ const badgeVariants = cva(
         success: "bg-success-soft text-success",
         warning: "bg-warning-soft text-[color-mix(in_oklch,var(--warning)_75%,var(--foreground))]",
         info: "bg-info-soft text-info",
+        teal: "bg-[oklch(0.6_0.1_185)]/15 text-[color-mix(in_oklch,oklch(0.6_0.1_185)_75%,var(--foreground))]",
         outline:
           "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",

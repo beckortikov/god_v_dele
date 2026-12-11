@@ -106,6 +106,14 @@ describe('autoNumbers', () => {
     expect(paid()).toMatchObject({ full_payments: 1, unclear: 1 })
   })
 
+  it('the stage «Частичная оплата» is a prepayment, and «Оплатил» after it the rest', () => {
+    const part = on('04', 'a', 'stage', 'going>partial')
+    expect(autoNumbers([part])['ш|2026-12-04']).toMatchObject({ new_sales: 1, prepayments: 1, full_payments: 0, unclear: 0 })
+    expect(count(part, on('05', 'a', 'stage', 'partial>paid'), on('05', 'a', 'note', 'доплатил'))).toMatchObject({ new_sales: 0, prepayments: 0, full_payments: 1 })
+    // Setting the stage right for someone who paid earlier is not a payment
+    expect(count(on('04', 'a', 'stage', 'going>paid'), on('05', 'a', 'stage', 'paid>partial'))).toMatchObject({ new_sales: 0, prepayments: 0, full_payments: 0 })
+  })
+
   it('uses the money on the card when no comment helps', () => {
     const r = autoNumbers([on('05', 'a', 'stage', 'going>paid')], new Map([['a', { received: 500, price: 2000 }]]))
     expect(r['ш|2026-12-05']).toMatchObject({ prepayments: 1, unclear: 0 })

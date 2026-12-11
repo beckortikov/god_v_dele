@@ -10,6 +10,7 @@ export const PILL = {
   warning: 'bg-warning-soft text-[color-mix(in_oklch,var(--warning)_75%,var(--foreground))]',
   default: 'bg-primary-soft text-primary-soft-foreground',
   info: 'bg-info-soft text-info',
+  teal: 'bg-[oklch(0.6_0.1_185)]/15 text-[color-mix(in_oklch,oklch(0.6_0.1_185)_75%,var(--foreground))]',
   success: 'bg-success-soft text-success',
   destructive: 'bg-destructive-soft text-destructive',
 } as const
@@ -19,6 +20,7 @@ export const DOT = {
   warning: 'bg-warning',
   default: 'bg-primary',
   info: 'bg-info',
+  teal: 'bg-[oklch(0.6_0.1_185)]',
   success: 'bg-success',
   destructive: 'bg-destructive',
 } as const

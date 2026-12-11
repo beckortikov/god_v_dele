@@ -11,10 +11,10 @@ export const emptyCounts = (): StageCounts => Object.fromEntries(FUNNEL_STAGES.m
 /** Each step: which stages have passed it. */
 export const CALL_STEPS: { id: string; label: string; hint: string; stages: FunnelStage[] }[] = [
   { id: 'listed', label: 'В списке', hint: 'Все приглашённые', stages: [...FUNNEL_STAGES] },
-  { id: 'reached', label: 'Дозвонились', hint: 'Поговорили, ответ любой', stages: ['thinking', 'going', 'paid', 'declined'] },
-  { id: 'interested', label: 'Заинтересованы', hint: 'Думает, поедет или оплатил', stages: ['thinking', 'going', 'paid'] },
-  { id: 'going', label: 'Поедут', hint: 'Поедет или уже оплатил', stages: ['going', 'paid'] },
-  { id: 'paid', label: 'Оплатили', hint: 'Оплата получена', stages: ['paid'] },
+  { id: 'reached', label: 'Дозвонились', hint: 'Поговорили, ответ любой', stages: ['thinking', 'going', 'partial', 'paid', 'declined'] },
+  { id: 'interested', label: 'Заинтересованы', hint: 'Думает, поедет или оплатил', stages: ['thinking', 'going', 'partial', 'paid'] },
+  { id: 'going', label: 'Поедут', hint: 'Поедет или уже оплатил', stages: ['going', 'partial', 'paid'] },
+  { id: 'paid', label: 'Оплатили', hint: 'Полностью или частично', stages: ['partial', 'paid'] },
 ]
 
 export function stepCounts(c: StageCounts) {

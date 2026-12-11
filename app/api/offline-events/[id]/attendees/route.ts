@@ -15,9 +15,9 @@ function priceFields(a: any) {
     return { price: Math.round(usd * 100) / 100, price_currency: currency, price_original: Math.round(original * 100) / 100 }
 }
 
-/** Stage for a new row: the one sent, or «Оплатил» when it comes with a payment. */
+/** Stage for a new row: the one sent, or «Оплатил» / «Частичная оплата» when it comes with a payment. */
 function initialStage(a: any): FunnelStage {
-    return stageAfterPayment(isFunnelStage(a.funnel_stage) ? a.funnel_stage : 'new', Number(a.payment_received) || 0)
+    return stageAfterPayment(isFunnelStage(a.funnel_stage) ? a.funnel_stage : 'new', Number(a.payment_received) || 0, priceFields(a).price)
 }
 
 export async function GET(
