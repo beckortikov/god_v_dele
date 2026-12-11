@@ -35,6 +35,7 @@ import {
   Inbox,
   ListTodo,
   Headset,
+  Pin,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -44,7 +45,7 @@ export type PageType =
   | 'hr-dashboard' | 'employees' | 'schedule' | 'payroll' | 'vacations' | 'timesheet'
   | 'users' | 'employee-dashboard' | 'manager-dashboard'
   | 'analytics' | 'audit' | 'my-payments'
-  | 'sprints' | 'plans' | 'my-sprint' | 'my-plan' | 'my-today' | 'my-profile' | 'lessons' | 'calls' | 'funnel' | 'instagram' | 'clients' | 'leads'
+  | 'sprints' | 'plans' | 'my-sprint' | 'my-plan' | 'my-today' | 'my-profile' | 'lessons' | 'pinned-files' | 'calls' | 'funnel' | 'instagram' | 'clients' | 'leads'
 
 export type UserRole = 'admin' | 'finance' | 'employee' | 'manager' | 'wheels_manager' | 'participant'
 
@@ -91,6 +92,7 @@ export const PAGES: Record<PageType, NavPage> = {
   plans: { id: 'plans', label: 'Планы участников', title: 'Операционные планы', description: 'Планы участников потока: прогресс, сроки и отмазки', icon: ClipboardList },
   'my-today': { id: 'my-today', label: 'Сегодня', title: 'Сегодня', description: 'Главное на сегодня: уроки, задачи, оплата, колёса', icon: Sun },
   lessons: { id: 'lessons', label: 'Календарь', title: 'Календарь уроков', description: 'Расписание занятий потока и материалы к урокам', icon: CalendarRange },
+  'pinned-files': { id: 'pinned-files', label: 'Файлы участникам', title: 'Файлы участникам', description: 'Шаблоны и материалы в профиле участника: для всех, потока или группы', icon: Pin },
   'my-profile': { id: 'my-profile', label: 'Мой профиль', title: 'Мой профиль', description: 'Личные данные, фото паспорта, бизнес и динамика по годам', icon: UserRound },
   'my-sprint': { id: 'my-sprint', label: 'Мой спринт', title: 'Мой спринт', description: 'Задачи спринта и отчёты куратору', icon: Flag },
   calls: { id: 'calls', label: 'Обзвон', title: 'Обзвон', description: 'Кого пригласить на мероприятие: этапы, комментарии и кто что отметил', icon: PhoneCall },
@@ -103,7 +105,7 @@ export const PAGES: Record<PageType, NavPage> = {
 
 const S = {
   home: { id: 'home', label: 'Главное', icon: LayoutDashboard, pages: ['dashboard'] },
-  people: { id: 'people', label: 'Участники', icon: Users, pages: ['participants', 'programs', 'sprints', 'plans', 'lessons'] },
+  people: { id: 'people', label: 'Участники', icon: Users, pages: ['participants', 'programs', 'sprints', 'plans', 'lessons', 'pinned-files'] },
   crm: { id: 'crm', label: 'CRM', icon: Headset, pages: [] },
   finance: { id: 'finance', label: 'Финансы', icon: ArrowLeftRight, pages: ['income', 'plan-fact', 'balance', 'offline'] },
   reports: { id: 'reports', label: 'Отчёты', icon: FileSpreadsheet, pages: ['opiu-reports', 'analytics'] },
@@ -138,7 +140,7 @@ export function getSections(role: UserRole, crm = false): NavSection[] {
     case 'finance':
       return [S.home, { ...S.people, pages: ['participants', 'programs'] }, S.finance, S.reports, S.wheels, ...crmSection(role, crm)]
     case 'wheels_manager':
-      return [S.wheels, { ...S.people, pages: ['participants', 'sprints', 'plans', 'lessons'] }, ...crmSection(role, crm)]
+      return [S.wheels, { ...S.people, pages: ['participants', 'sprints', 'plans', 'lessons', 'pinned-files'] }, ...crmSection(role, crm)]
     case 'manager':
       return [...crmSection(role, crm), { ...S.people, pages: ['sprints', 'plans', 'lessons'] }]
     case 'employee':

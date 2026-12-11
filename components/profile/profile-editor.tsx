@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { toast } from 'sonner'
-import { ArrowDownRight, ArrowUpRight, Database, FileText, Image as ImageIcon, Loader2, Lock, Paperclip, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, Database, Download, FileText, Image as ImageIcon, Loader2, Lock, Paperclip, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { cn } from '@/lib/utils'
 import { formatMoney, formatNumber, plural } from '@/lib/format'
@@ -20,6 +20,7 @@ import {
   type Currency,
   type ParticipantProfile,
 } from '@/lib/participant-profile'
+import type { ProfilePinnedFile } from '@/lib/pinned-files'
 import type { ProfileData } from '@/app/api/participant-profile/route'
 import type { ScanFile } from '@/app/api/participant-profile/_lib'
 import { Button } from '@/components/ui/button'
@@ -31,6 +32,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Field } from '@/components/erp/field'
 import { EmptyState } from '@/components/erp/empty-state'
 import { useConfirm } from '@/components/erp/confirm'
+import { PinnedFileIcon } from '@/components/pinned-files/pinned-files-page'
 import { ChartTooltip, CHART_COLORS, axisProps, compactTick, gridProps } from '@/components/erp/chart'
 
 class MigrationRequired extends Error {}
@@ -126,6 +128,7 @@ export function ProfileEditor({ participantId, variant }: { participantId: strin
   return (
     <div className="space-y-4">
       <Overview data={data} variant={variant} />
+      <PinnedCard participantId={participantId} files={data.pinned ?? []} variant={variant} />
       <PersonalForm key={data.profile?.updated_at ?? 'new'} participantId={participantId} data={data} onSaved={load} />
       <ScansCard participantId={participantId} scans={data.scans} unavailable={data.scansUnavailable} onChanged={load} />
       <YearsCard participantId={participantId} years={data.years} currency={data.profile?.currency ?? 'TJS'} onChanged={load} />
@@ -158,6 +161,48 @@ function Overview({ data, variant }: { data: ProfileData; variant: 'self' | 'sta
       </div>
       {c.missing.length > 0 && <p className="mt-2 text-xs text-muted-foreground">Не хватает: {c.missing.join(', ').toLowerCase()}</p>}
     </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+
+/**
+ * Files the school pinned for this participant (templates, materials): managed on the
+ * «Файлы участникам» page. The participant sees the block only when there is something in it.
+ */
+function PinnedCard({ participantId, files, variant }: { participantId: string; files: ProfilePinnedFile[]; variant: 'self' | 'staff' }) {
+  if (!files.length && variant === 'self') return null
+  return (
+    <Card
+      title="Файлы от школы"
+      hint={variant === 'self' ? 'Шаблоны и материалы для работы: нажмите, чтобы скачать.' : 'Что закреплено для этого участника. Добавить или убрать — в разделе «Участники → Файлы участникам».'}
+    >
+      {files.length === 0 ? (
+        <p className="rounded-lg bg-muted px-3 py-2.5 text-sm text-muted-foreground">Для этого участника пока ничего не закреплено.</p>
+      ) : (
+        <ul className="space-y-2">
+          {files.map(f => (
+            <li key={f.id}>
+              <a
+                href={`/api/participant-profile/pinned?participant_id=${participantId}&download=${f.id}`}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="flex min-h-14 items-center gap-3 rounded-lg bg-muted px-3 py-2.5 outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/30"
+              >
+                <PinnedFileIcon name={f.file_name} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium">{f.title}</span>
+                  {f.description && <span className="mt-0.5 block text-xs text-muted-foreground">{f.description}</span>}
+                </span>
+                {f.file_size ? <span className="num shrink-0 text-xs text-muted-foreground">{formatSize(f.file_size)}</span> : null}
+                <Download className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <span className="sr-only">Скачать файл</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   )
 }
 

@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getActor, logAudit } from '@/lib/audit'
 import { FIELD_LABELS, parseProfile, type BusinessYear, type ParticipantProfile } from '@/lib/participant-profile'
+import type { ProfilePinnedFile } from '@/lib/pinned-files'
+import { pinnedRowsFor, profilePinned } from '@/app/api/pinned-files/_lib'
 import { checkProfile, ensureDocsBucket, listScans, profileError, profileOwner, type ScanFile } from './_lib'
 
 export const dynamic = 'force-dynamic'
@@ -13,6 +15,8 @@ export interface ProfileData {
   scans: ScanFile[]
   /** Storage could not be reached: the scans list is unknown, not empty. */
   scansUnavailable: boolean
+  /** Files the school pinned for this participant: for everyone, their program or their group. */
+  pinned: ProfilePinnedFile[]
 }
 
 const num = (v: unknown) => (v == null ? null : Number(v))
@@ -39,12 +43,21 @@ export async function GET(req: Request) {
       scansUnavailable = true
     }
 
+    // The pinned files are an extra: trouble with them must not hide the profile itself
+    let pinned: ProfilePinnedFile[] = []
+    try {
+      pinned = (await pinnedRowsFor(owner.id)).map(profilePinned)
+    } catch (e) {
+      console.error('[participant-profile] pinned files:', e)
+    }
+
     const data: ProfileData = {
       participant: owner,
       profile: (profile as ParticipantProfile | null) ?? null,
       years: (years ?? []).map(y => ({ participant_id: y.participant_id, year: y.year, turnover: num(y.turnover), net_profit: num(y.net_profit), goal_turnover: num(y.goal_turnover), notes: y.notes })),
       scans,
       scansUnavailable,
+      pinned,
     }
     return NextResponse.json({ data })
   } catch (e) {

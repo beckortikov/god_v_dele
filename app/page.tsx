@@ -49,6 +49,7 @@ const MySprintPage = dynamic(() => import('@/components/cabinet/my-sprint-page')
 const PlansPage = dynamic(() => import('@/components/plans/plans-page').then(m => m.PlansPage), { loading: PageSpinner })
 const MyPlanPage = dynamic(() => import('@/components/cabinet/my-plan-page').then(m => m.MyPlanPage), { loading: PageSpinner })
 const MyProfilePage = dynamic(() => import('@/components/cabinet/my-profile-page').then(m => m.MyProfilePage), { loading: PageSpinner })
+const PinnedFilesPage = dynamic(() => import('@/components/pinned-files/pinned-files-page').then(m => m.PinnedFilesPage), { loading: PageSpinner })
 const LessonsPage = dynamic(() => import('@/components/lessons/lessons-page').then(m => m.LessonsPage), { loading: PageSpinner })
 const MyTodayPage = dynamic(() => import('@/components/cabinet/my-today-page').then(m => m.MyTodayPage), { loading: PageSpinner })
 const SprintsPage = dynamic(() => import('@/components/sprints/sprints-page').then(m => m.SprintsPage), { loading: PageSpinner })
@@ -238,6 +239,7 @@ function PageRouter({ session }: { session: SessionUser }) {
     case 'my-sprint': return <MySprintPage participantId={session.participantId} />
     case 'my-plan': return <MyPlanPage participantId={session.participantId} />
     case 'lessons': return <LessonsPage />
+    case 'pinned-files': return <PinnedFilesPage />
     case 'my-profile': return <MyProfilePage participantId={session.participantId} />
     case 'my-today': return <MyTodayPage participantId={session.participantId} participantName={session.fullName} />
   }

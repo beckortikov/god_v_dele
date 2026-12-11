@@ -48,6 +48,7 @@ export const TABLE_LABELS: Record<string, string> = {
   participant_profiles: 'Профили участников',
   lessons: 'Уроки',
   lesson_materials: 'Материалы уроков',
+  profile_pinned_files: 'Файлы в профиле участников',
   participant_business_years: 'Бизнес участников по годам',
   op_plans: 'Операционные планы',
   op_directions: 'Операционный план: направления',

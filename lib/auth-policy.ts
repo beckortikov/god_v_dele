@@ -73,6 +73,10 @@ const RULES: Rule[] = [
   // Passports and business figures: the participant, wheels_manager and admin. The participant id must be in the query.
   { prefix: '/api/participant-profile', read: ['wheels_manager', 'participant'], write: ['wheels_manager', 'participant'], scope: { kind: 'self-participant', param: 'participant_id' } },
 
+  // Files pinned in participants' profiles: managed by wheels_manager and admin. A participant gets
+  // their own through /api/participant-profile/pinned (the rule above).
+  { prefix: '/api/pinned-files', read: ['wheels_manager'], write: ['wheels_manager'] },
+
   // Lesson calendar: curators plan lessons and attach materials; a participant opens lessons meant for them
   // (the route checks program and group) and lists them through /api/my-lessons.
   { prefix: '/api/lessons', read: ['wheels_manager', 'manager', 'participant'], write: ['wheels_manager', 'manager'] },
