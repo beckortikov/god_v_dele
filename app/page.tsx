@@ -214,7 +214,7 @@ function PageRouter({ session }: { session: SessionUser }) {
     case 'plan-fact': return <PlanFactPage />
     case 'offline': return <OfflineEventsPage />
     case 'calls': return <CallsPage />
-    case 'funnel': return <FunnelPage />
+    case 'funnel': return <FunnelPage team={session.role === 'admin' || session.role === 'finance'} />
     case 'instagram': return <InstagramPage />
     case 'leads': return <LeadsPage />
     case 'clients': return <ClientsPage />

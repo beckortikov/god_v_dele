@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { Instagram, PhoneCall, SearchX } from 'lucide-react'
+import { CalendarDays, Instagram, PhoneCall, SearchX } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatDate, formatNumber } from '@/lib/format'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { PageContainer, PageHeader, Panel } from '@/components/erp/page-header'
 import { Segmented } from '@/components/erp/segmented'
 import { EmptyState } from '@/components/erp/empty-state'
+import { CallDays } from '@/components/crm/call-days'
 import { CALL_STEPS, share, stepCounts, type StageCounts } from '@/lib/crm-funnel'
 
 interface Group {
@@ -26,18 +27,18 @@ interface FunnelData {
   hunters: Group[]
 }
 
-type Tab = 'calls' | 'instagram'
+type Tab = 'calls' | 'days' | 'instagram'
 
 const pct = (v: number) => `${Math.round(v * 100)}%`
 
-/** «Воронка»: how far people got, for «Обзвон» now and for Instagram once the inbox is connected. */
-export function FunnelPage() {
+/** «Воронка»: how far people got, for «Обзвон» and Instagram. `team`: also the calling by day and employee (admin, finance). */
+export function FunnelPage({ team = false }: { team?: boolean }) {
   const [tab, setTab] = React.useState<Tab>('calls')
   return (
     <PageContainer>
       <PageHeader
         title="Воронка"
-        description="Сколько людей дошло до каждого шага. Каждый следующий шаг включает тех, кто прошёл дальше"
+        description={tab === 'days' ? 'Сколько людей отработали за день, кто и с каким итогом' : 'Сколько людей дошло до каждого шага. Каждый следующий шаг включает тех, кто прошёл дальше'}
         actions={
           <Segmented
             aria-label="Воронка"
@@ -45,12 +46,13 @@ export function FunnelPage() {
             onChange={setTab}
             options={[
               { value: 'calls', label: (<><PhoneCall className="size-3.5" />Обзвон</>) },
+              ...(team ? [{ value: 'days' as const, label: (<><CalendarDays className="size-3.5" />По дням</>) }] : []),
               { value: 'instagram', label: (<><Instagram className="size-3.5" />Instagram</>) },
             ]}
           />
         }
       />
-      {tab === 'calls' ? <CallsFunnel /> : <InstagramFunnel />}
+      {tab === 'calls' ? <CallsFunnel /> : tab === 'days' ? <CallDays /> : <InstagramFunnel />}
     </PageContainer>
   )
 }
