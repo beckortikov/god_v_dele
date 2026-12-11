@@ -1,5 +1,5 @@
 /** Отчёт по обзвону для группы Telegram: numbers by stage and hunter, and what was done today. Pure, no clients' names. */
-import { FUNNEL, FUNNEL_STAGES, teamSummary, type AttendeeComment, type FunnelStage, type HistoryKind, type TeamRow } from '@/lib/event-funnel'
+import { FUNNEL_STAGES, type AttendeeComment, type FunnelStage, type HistoryKind } from '@/lib/event-funnel'
 
 type Counts = Record<FunnelStage, number>
 
@@ -11,9 +11,10 @@ export interface CallReport {
   counts: Counts
   /** Biggest list first, «Без хантера» last. */
   hunters: { name: string | null; total: number; called: number; counts: Counts }[]
-  /** Who worked today and on how many people. */
-  today: TeamRow[]
+  /** Who noted or marked people today, and the stage those people are on now. Busiest first. */
+  today: { name: string; people: number; counts: Counts }[]
   todayPeople: number
+  todayCounts: Counts
 }
 
 export interface ReportPerson {
@@ -30,66 +31,86 @@ const countStages = (people: ReportPerson[]) => {
   return c
 }
 
-export function buildReport(event: CallReport['event'], people: ReportPerson[], hunterName: Map<string, string>, todayHistory: ReportHistory[]): CallReport {
+export function buildReport(event: CallReport['event'], people: ReportPerson[], hunterName: Map<string, string>, todayHistory: ReportHistory[], hidden: string[] = []): CallReport {
   const groups = new Map<string | null, ReportPerson[]>()
   for (const p of people) {
     const key = p.hunter_id ?? null
     groups.set(key, [...(groups.get(key) ?? []), p])
   }
   const counts = countStages(people)
-  const hunters = [...groups].map(([id, list]) => {
+  // Hidden staff get no line of their own; their people stay in the totals
+  const hunters = [...groups].filter(([id]) => !id || !hidden.includes(id)).map(([id, list]) => {
     const c = countStages(list)
     return { name: id ? hunterName.get(id) ?? 'Без имени' : null, total: list.length, called: list.length - c.new, counts: c }
   })
   hunters.sort((a, b) => Number(a.name === null) - Number(b.name === null) || b.total - a.total || (a.name ?? '').localeCompare(b.name ?? '', 'ru'))
-  const work = todayHistory.filter(h => h.author_id !== null && (h.kind ?? 'note') !== 'payment' && h.kind !== 'hunter' && h.kind !== 'added')
-  return { event, total: people.length, called: people.length - counts.new, counts, hunters, today: teamSummary(work), todayPeople: new Set(work.map(h => h.attendee_id)).size }
+  const work = todayHistory.filter(h => h.author_id !== null && !hidden.includes(h.author_id ?? '') && (h.kind ?? 'note') !== 'payment' && h.kind !== 'hunter' && h.kind !== 'added')
+  const touched = (rows: ReportHistory[]) => {
+    const ids = new Set(rows.map(h => h.attendee_id))
+    return people.filter(p => ids.has(p.id))
+  }
+  const authors = [...new Set(work.map(h => h.author_name?.trim() || 'Без имени'))]
+  const today = authors
+    .map(name => {
+      const list = touched(work.filter(h => (h.author_name?.trim() || 'Без имени') === name))
+      return { name, people: list.length, counts: countStages(list) }
+    })
+    .sort((a, b) => b.people - a.people || a.name.localeCompare(b.name, 'ru'))
+  const todayList = touched(work)
+  return { event, total: people.length, called: people.length - counts.new, counts, hunters, today, todayPeople: todayList.length, todayCounts: countStages(todayList) }
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const ruDate = (iso: string) => iso.slice(0, 10).split('-').reverse().join('.')
-const MARK: Record<FunnelStage, string> = { new: '⚪️', no_answer: '🟠', thinking: '🔵', going: '✈️', paid: '✅', declined: '❌' }
-const SHORT: Record<FunnelStage, string> = { new: 'не звонили', no_answer: 'не дозвонились', thinking: 'думают', going: 'поедут', paid: 'оплатили', declined: 'отказались' }
-/** Outcomes first: that is what the group looks for in a hunter's line. */
-const ORDER: FunnelStage[] = ['going', 'paid', 'thinking', 'declined', 'no_answer', 'new']
+const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря']
+const dayMonth = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`
 
-/** The message for Telegram (parse_mode HTML). `at` is local time as 'YYYY-MM-DDTHH:MM'. */
+/** Good news first. The emoji stand for the stage in the hunters' lines, so the list at the top is also the legend. */
+const LINES: { stage: FunnelStage; mark: string; label: string }[] = [
+  { stage: 'paid', mark: '✅', label: 'Оплатили' },
+  { stage: 'going', mark: '✈️', label: 'Поедут' },
+  { stage: 'thinking', mark: '🤔', label: 'Думают' },
+  { stage: 'no_answer', mark: '📵', label: 'Не дозвонились' },
+  { stage: 'declined', mark: '❌', label: 'Отказались' },
+  { stage: 'new', mark: '⚪️', label: 'Не звонили' },
+]
+const BAR = 12
+
+/** The message for Telegram (parse_mode HTML; every tag opens and closes on one line). `at` is local time as 'YYYY-MM-DDTHH:MM'. */
 export function reportHtml(r: CallReport, at: string): string {
   const share = r.total ? Math.round((r.called / r.total) * 100) : 0
+  // A full bar only when everyone is called
+  const filled = r.total ? Math.floor((r.called / r.total) * BAR) : 0
   const lines = [
-    `📞 <b>Обзвон: ${esc(r.event.name)}</b>`,
-    `Отчёт на ${ruDate(at)}, ${at.slice(11, 16)}${r.event.event_date ? ` · мероприятие ${ruDate(r.event.event_date)}` : ''}`,
+    `📞 <b>${esc(r.event.name)}</b>`,
+    `Обзвон на ${dayMonth(at)}, ${at.slice(11, 16)}`,
+    ...(r.event.event_date ? [`Мероприятие ${ruDate(r.event.event_date)}`] : []),
     '',
-    `Всего в списке: <b>${r.total}</b>`,
-    `Обзвонили: <b>${r.called}</b> (${share}%)`,
+    `<b>Обзвонили ${r.called} из ${r.total}</b> · ${share}%`,
+    '▰'.repeat(filled) + '▱'.repeat(BAR - filled),
     '',
-    ...FUNNEL.map(s => `${MARK[s.value]} ${s.label}: <b>${r.counts[s.value]}</b>`),
+    ...LINES.map(l => `${l.mark} ${l.label} — <b>${r.counts[l.stage]}</b>`),
   ]
+  const marks = (c: Counts) => `<blockquote>${LINES.filter(l => c[l.stage]).map(l => `${l.mark} ${c[l.stage]}`).join('   ')}</blockquote>`
   if (r.hunters.length) {
-    lines.push('', '<b>По хантерам</b>')
+    lines.push('', '👥 <b>ХАНТЕРЫ</b>')
     for (const h of r.hunters) {
-      lines.push(`👤 <b>${esc(h.name ?? 'Без хантера')}</b>: обзвонили ${h.called} из ${h.total}`)
-      lines.push(`     ${ORDER.filter(s => h.counts[s]).map(s => `${SHORT[s]} ${h.counts[s]}`).join(' · ')}`)
+      lines.push('', `<b>${esc(h.name ?? 'Без хантера')}</b> · ${h.called} из ${h.total}`)
+      lines.push(marks(h.counts))
     }
   }
-  lines.push('', '<b>За сегодня</b>')
+  lines.push('', `📅 <b>ЗА СЕГОДНЯ</b>${r.today.length ? ` · ${r.todayPeople} чел.` : ''}`)
   if (!r.today.length) lines.push('Отметок и комментариев не было')
-  else {
-    lines.push(`Отработали людей: <b>${r.todayPeople}</b>`)
-    for (const t of r.today) {
-      const got = [t.going && `поедут ${t.going}`, t.paid && `оплатили ${t.paid}`, t.declined && `отказались ${t.declined}`].filter(Boolean)
-      lines.push(`• ${esc(t.name)}: ${t.people} чел.${got.length ? ` (${got.join(', ')})` : ''}`)
-    }
-  }
-  const text = lines.join('\n')
+  else lines.push(...LINES.filter(l => r.todayCounts[l.stage]).map(l => `${l.mark} ${l.label} — <b>${r.todayCounts[l.stage]}</b>`))
+  for (const t of r.today) lines.push('', `<b>${esc(t.name)}</b> · ${t.people} чел.`, marks(t.counts))
   // Telegram takes at most 4096 characters; a whole line is dropped so no tag is cut in half
-  if (text.length <= 4000) return text
+  if (lines.join('\n').length <= 4000) return lines.join('\n')
   while (lines.join('\n').length > 3990) lines.pop()
   return `${lines.join('\n')}\n…`
 }
 
-/** The same message without tags, for the preview on the page. */
-export const reportPlain = (html: string) => html.replace(/<\/?b>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+/** The same message without tags. */
+export const reportPlain = (html: string) => html.replace(/<\/?(b|blockquote)>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
 
 /** Dushanbe has no daylight saving: always UTC+5. */
 export const localNow = (now: Date) => new Date(now.getTime() + 5 * 3_600_000).toISOString().slice(0, 16)

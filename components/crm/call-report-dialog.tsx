@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { reportPlain } from '@/lib/call-report'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 interface State {
@@ -20,6 +21,7 @@ interface State {
   send_at: string
   /** Why the bot cannot write to the group, if so. */
   problem?: string | null
+  /** The message as Telegram gets it: text with <b> and <blockquote>. */
   preview?: string
 }
 
@@ -31,6 +33,18 @@ async function api<T>(url: string, body?: unknown): Promise<T> {
 }
 
 const URL_ = '/api/crm/call-report'
+
+/** Shows the message the way Telegram does, without putting its HTML into the page. */
+function Preview({ html }: { html: string }) {
+  return html.split('\n').map((line, i) => {
+    const quote = line.startsWith('<blockquote>')
+    return (
+      <p key={i} className={quote ? 'my-0.5 rounded-r-md border-l-[3px] border-primary bg-primary-soft/50 px-2 py-1 whitespace-pre-wrap' : 'min-h-5 whitespace-pre-wrap'}>
+        {line.split(/(<b>.*?<\/b>)/).map((part, j) => (part.startsWith('<b>') ? <b key={j}>{reportPlain(part)}</b> : reportPlain(part)))}
+      </p>
+    )
+  })
+}
 
 /** «Отчёт»: how the calling goes, sent to a Telegram group or topic now or every day. */
 export function CallReportDialog({ eventId, onClose }: { eventId: string; onClose: () => void }) {
@@ -192,7 +206,7 @@ export function CallReportDialog({ eventId, onClose }: { eventId: string; onClos
             </div>
             <div>
               <p className="mb-1.5 text-xs font-semibold text-muted-foreground">Так отчёт выглядит сейчас</p>
-              <div className="max-h-[45dvh] overflow-y-auto rounded-xl bg-muted/60 p-3 text-sm break-words whitespace-pre-wrap">{data.preview}</div>
+              <div className="max-h-[45dvh] overflow-y-auto rounded-xl bg-muted/60 p-3 text-sm break-words "><Preview html={data.preview ?? ''} /></div>
             </div>
           </div>
         )}

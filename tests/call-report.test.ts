@@ -50,9 +50,22 @@ describe('the report', () => {
     const html = reportHtml(r, '2026-12-11T20:00')
     expect(html).toContain('Мастермайнд &lt;2027&gt;')
     const text = reportPlain(html)
-    expect(text).toContain('Обзвонили: 2 (67%)')
-    expect(text).toContain('Без хантера: обзвонили 1 из 1')
-    expect(text).toContain('Шабо: 1 чел. (поедут 1)')
+    expect(text).toContain('Обзвонили 2 из 3 · 67%')
+    expect(text).toContain('Без хантера · 1 из 1\n❌ 1')
+    expect(text).toContain('ЗА СЕГОДНЯ · 1 чел.\n✈️ Поедут — 1\n\nШабо · 1 чел.\n✈️ 1')
+  })
+
+  it('today covers every person worked on, also those only commented', () => {
+    const note = (attendee_id: string) => ({ attendee_id, kind: 'note' as const, body: 'x', author_id: 'h1', author_name: 'Шабо', created_at: '2026-12-11T10:00:00Z' })
+    const r = buildReport(EVENT, fake.rows('event_attendees') as any, new Map(), [note('a1'), note('a1'), note('a2'), note('a3')])
+    expect(r.today).toMatchObject([{ name: 'Шабо', people: 3, counts: { going: 1, new: 1, declined: 1 } }])
+    expect(r.todayPeople).toBe(3)
+  })
+
+  it('keeps hidden staff out of the hunters and today, but in the totals', () => {
+    const r = buildReport(EVENT, fake.rows('event_attendees') as any, new Map([['h1', 'Шабо']]), [{ attendee_id: 'a1', kind: 'note', body: 'едет', author_id: 'h1', author_name: 'Шабо', created_at: '2026-12-11T10:01:00Z' }], ['h1'])
+    expect(r).toMatchObject({ total: 3, called: 2, today: [], todayPeople: 0 })
+    expect(r.hunters.map(h => h.name)).toEqual([null])
   })
 
   it('uses the Dushanbe day', () => {

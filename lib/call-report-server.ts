@@ -18,6 +18,7 @@ export interface ReportSettings {
   daily: boolean
   send_at: string
   last_sent_on: string
+  hidden_user_ids?: string[] | null
   link_code: string | null
   link_code_expires_at: string | null
 }
@@ -60,7 +61,7 @@ export async function eventReport(eventId: string, now = new Date()): Promise<st
     if (hErr) throw hErr
     history = data as ReportHistory[]
   }
-  return reportHtml(buildReport(event as { name: string; event_date: string | null }, list, names, history), at)
+  return reportHtml(buildReport(event as { name: string; event_date: string | null }, list, names, history, (await readSettings()).hidden_user_ids ?? []), at)
 }
 
 /** The General topic is number 1 in links, but Telegram refuses that number: without one the message goes there. */

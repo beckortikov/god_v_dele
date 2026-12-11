@@ -2,7 +2,7 @@ import { CrmError } from '@/lib/crm-clients-server'
 import { seesTeam } from '@/lib/event-funnel-server'
 import { getSession } from '@/lib/session'
 import { generateCode, getBotUsername, isTelegramConfigured } from '@/lib/telegram'
-import { isTime, localNow, reportPlain } from '@/lib/call-report'
+import { isTime, localNow } from '@/lib/call-report'
 import { LINK_TTL_MS, eventReport, groupProblem, readSettings, sendProblem, sendToGroup, writeSettings } from '@/lib/call-report-server'
 import { igRoute, ok } from '../instagram/_lib'
 
@@ -41,7 +41,7 @@ export async function GET(req: Request) {
   return route(req, 'call report', async () => {
     const current = await readSettings()
     const problem = current.chat_id && isTelegramConfigured() ? await groupProblem(current) : null
-    const preview = reportPlain(await reportOf(new URL(req.url).searchParams.get('event_id')))
+    const preview = await reportOf(new URL(req.url).searchParams.get('event_id'))
     return ok({ data: { ...(await state(req)), problem, preview } })
   })
 }
