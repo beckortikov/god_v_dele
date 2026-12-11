@@ -1,6 +1,7 @@
 import { NextResponse, after } from 'next/server'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { answerCallbackQuery, getWebhookSecret, handleUpdate, isTelegramConfigured, sendMessage, type TgUpdate } from '@/lib/telegram'
+import { handleGroupUpdate } from '@/lib/call-report-server'
 import { supabaseTelegramStore } from '../_lib/store'
 import { supabaseLoginStore } from '../_lib/login-store'
 
@@ -54,6 +55,7 @@ export async function POST(req: Request) {
   const current = update
   after(async () => {
     try {
+      if (await handleGroupUpdate(current)) return
       await handleUpdate(current, {
         store: supabaseTelegramStore,
         login: supabaseLoginStore,

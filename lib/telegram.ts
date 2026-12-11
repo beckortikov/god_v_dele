@@ -80,6 +80,8 @@ export interface SendExtra {
   parse_mode?: 'HTML' | 'MarkdownV2'
   disable_notification?: boolean
   link_preview_options?: { is_disabled?: boolean }
+  /** The topic of a group with topics. */
+  message_thread_id?: number
 }
 
 export function sendMessage(chatId: number, text: string, extra: SendExtra = {}) {
@@ -264,6 +266,7 @@ export interface TgUser {
 export interface TgChat {
   id: number
   type: 'private' | 'group' | 'supergroup' | 'channel'
+  title?: string
 }
 
 export interface TgContact {
@@ -281,6 +284,9 @@ export interface TgMessage {
   text?: string
   contact?: TgContact
   forward_origin?: unknown
+  message_thread_id?: number
+  is_topic_message?: boolean
+  migrate_to_chat_id?: number
   forward_date?: number
 }
 

@@ -17,8 +17,8 @@ export type Decision = { ok: true } | { ok: false; status: 401 | 403; error: str
 
 type Principal = Pick<Session, 'uid' | 'role' | 'eid' | 'pid'>
 
-/** Reachable without a session. Requests from the site (/api/leads) check their own token; the Telegram webhook checks its own secret header; the Telegram sign-in checks its one-time secret. */
-export const PUBLIC_PATHS = ['/api/auth/login', '/api/auth/logout', '/api/auth/telegram', '/api/telegram/webhook', '/api/leads']
+/** Reachable without a session. Requests from the site (/api/leads) and the daily report timer (/api/call-report/tick) check their own token; the Telegram webhook checks its own secret header; the Telegram sign-in checks its one-time secret. */
+export const PUBLIC_PATHS = ['/api/auth/login', '/api/auth/logout', '/api/auth/telegram', '/api/telegram/webhook', '/api/leads', '/api/call-report/tick']
 
 /** Shared «базовый шаблон» of the wheels (same id as TEMPLATE_ID in components/wheels/shared.ts): everyone reads it to start from, only admin and wheels_manager change it. */
 export const WHEEL_TEMPLATE_ID = '00000000-0000-0000-0000-000000000000'

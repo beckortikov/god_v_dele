@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { toast } from 'sonner'
-import { ArrowLeft, ArrowRight, BarChart3, CalendarDays, Columns3, List, Table2, Pencil, Phone, PhoneCall, SearchX, SendHorizontal, Trash2, Users } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BarChart3, CalendarDays, Columns3, List, Table2, Pencil, Phone, PhoneCall, SearchX, Send, SendHorizontal, Trash2, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatDate, formatNumber, todayISO } from '@/lib/format'
 import { Button } from '@/components/ui/button'
@@ -14,6 +14,7 @@ import { EmptyState } from '@/components/erp/empty-state'
 import { useConfirm } from '@/components/erp/confirm'
 import { CrmSearch, enterSends, useTouchKeyboard } from '@/components/crm/parts'
 import { CallTable, type TableSort } from '@/components/crm/calls-table'
+import { CallReportDialog } from '@/components/crm/call-report-dialog'
 import { readPref, writePref } from '@/components/finance/types'
 import { funnelDot, type StageFilter } from '@/components/events/funnel-strip'
 import { commentTime, postComment } from '@/components/events/attendee-comments'
@@ -144,6 +145,7 @@ export function CallsPage() {
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
   // Phones: the queue and the person take turns on screen
   const [personOpen, setPersonOpen] = React.useState(false)
+  const [reporting, setReporting] = React.useState(false)
   const [feedKey, setFeedKey] = React.useState(0)
 
   const setView = (v: View) => {
@@ -366,8 +368,16 @@ export function CallsPage() {
           <Button type="button" variant={showStats ? 'soft' : 'outline'} size="sm" className="hidden xl:inline-flex" aria-pressed={showStats} onClick={() => setShowStats(!showStats)}>
             <BarChart3 /> Итоги
           </Button>
+          {/* `team` comes only to admin and finance: they are the ones who send the report */}
+          {team && !nothing && (
+            <Button type="button" variant="outline" size="sm" aria-label="Отчёт в Telegram" title="Отчёт в группу Telegram" onClick={() => setReporting(true)}>
+              <Send /> <span className="max-sm:sr-only">Отчёт</span>
+            </Button>
+          )}
         </div>
       </div>
+
+      {reporting && eventId && <CallReportDialog eventId={eventId} onClose={() => setReporting(false)} />}
 
       <div className="flex min-h-0 flex-1">
         {loading ? (
