@@ -6,7 +6,7 @@ import { getSession } from '@/lib/session'
 import { localNow } from '@/lib/call-report'
 import { readSettings } from '@/lib/call-report-server'
 import { COMMENT_MAX, isDay, isMonth, parseNumbers } from '@/lib/day-reports'
-import { TABLE, crmWork, monthReports, salesTeam } from '@/lib/day-reports-server'
+import { TABLE, readMonth } from '@/lib/day-reports-server'
 import { igRoute, ok } from '../instagram/_lib'
 
 export const dynamic = 'force-dynamic'
@@ -18,20 +18,18 @@ export async function GET(req: Request) {
     const asked = new URL(req.url).searchParams.get('month')
     const month = isMonth(asked) ? asked : today.slice(0, 7)
     const me = callerId(req)
-    const all = await monthReports(month)
     const base = { today, month, me, admin: getSession(req)?.role === 'admin' }
     if (seesTeam(req)) {
-      const hidden = (await readSettings()).hidden_user_ids ?? []
-      const reports = all.filter(r => !hidden.includes(r.user_id ?? ''))
-      const { expected, shown } = await salesTeam(reports, hidden)
-      return ok({ data: { ...base, all: true, reports, team: shown, expected: expected.map(e => e.id), crm: await crmWork(month, shown.map(t => t.id).filter(id => !id.startsWith('name:'))) } })
+      const { reports, auto, expected, shown } = await readMonth(month, (await readSettings()).hidden_user_ids ?? [])
+      return ok({ data: { ...base, all: true, reports, auto, team: shown, expected: expected.map(e => e.id) } })
     }
-    const name = getActor(req).name || 'Без имени'
-    return ok({ data: { ...base, all: false, reports: all.filter(r => r.user_id === me), team: me ? [{ id: me, name }] : [], expected: me ? [me] : [], crm: await crmWork(month, me ? [me] : []) } })
+    const { reports, auto } = await readMonth(month, [])
+    const own = Object.fromEntries(Object.entries(auto).filter(([key]) => key.startsWith(`${me}|`)))
+    return ok({ data: { ...base, all: false, reports: reports.filter(r => r.user_id === me), auto: own, team: me ? [{ id: me, name: getActor(req).name || 'Без имени' }] : [], expected: me ? [me] : [] } })
   })
 }
 
-/** PUT { date, six numbers, comment, user_id? } → saves the day, replacing what was there. Only the admin may name someone else. */
+/** PUT { date, six numbers (null: as the CRM counted), comment, user_id? } → saves the day's corrections, replacing earlier ones. Only the admin may name someone else. */
 export async function PUT(req: Request) {
   return igRoute(req, 'saving day report', async () => {
     const body = (await req.json().catch(() => null)) as Record<string, unknown> | null

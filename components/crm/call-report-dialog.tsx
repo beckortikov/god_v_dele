@@ -117,7 +117,7 @@ export function CallReportDialog({ eventId, sales, onClose }: { eventId?: string
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{sales ? 'Отчёт отдела продаж' : 'Отчёт по обзвону'}</DialogTitle>
-          <DialogDescription>{sales ? 'Цифры за день в группу Telegram. Комментарии сотрудников туда не попадают' : 'Цифры по этапам и хантерам в группу Telegram. Имён и телефонов клиентов в отчёте нет'}</DialogDescription>
+          <DialogDescription>{sales ? 'Цифры за день по отметкам в «Обзвоне». Комментарии сотрудников в группу не попадают' : 'Цифры по этапам и хантерам в группу Telegram. Имён и телефонов клиентов в отчёте нет'}</DialogDescription>
         </DialogHeader>
         {error && !data ? (
           <p className="text-sm text-destructive">{error}</p>

@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { toast } from 'sonner'
-import { Check, ChevronLeft, ChevronRight, ClipboardCheck, MessageSquareText, Pencil, Send } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ClipboardCheck, MessageSquareText, Pencil, Send } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { MONTHS_RU, formatNumber } from '@/lib/format'
 import { Button } from '@/components/ui/button'
@@ -13,28 +13,29 @@ import { Textarea } from '@/components/ui/textarea'
 import { PageContainer, PageHeader, Panel } from '@/components/erp/page-header'
 import { EmptyState } from '@/components/erp/empty-state'
 import { CallReportDialog } from '@/components/crm/call-report-dialog'
-import { COMMENT_MAX, MAX_NUMBER, METRICS, monthDays, nextMonth, personKey, sumNumbers, type CrmDay, type DayReport, type Member, type Metric, type Numbers } from '@/lib/day-reports'
+import { COMMENT_MAX, MAX_NUMBER, METRICS, monthDays, nextMonth, personKey, sumNumbers, type Auto, type DayReport, type Member, type Metric, type Numbers } from '@/lib/day-reports'
 
 interface Data {
   today: string
   month: string
   me: string | null
-  /** May fill in and correct anyone's report. */
+  /** May correct anyone's numbers. */
   admin: boolean
   /** Sees the whole team. */
   all: boolean
   reports: DayReport[]
   team: Member[]
   expected: string[]
-  crm: Record<string, CrmDay>
+  /** `${user id}|${day}` → what the CRM counted, before corrections. */
+  auto: Record<string, Auto>
 }
 
 const dayName = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', weekday: 'short', timeZone: 'UTC' })
 const monthName = (month: string) => `${MONTHS_RU[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`
 
 /**
- * CRM → «Отчёт дня»: the sales team's daily numbers, instead of a spreadsheet. Staff fill in their own
- * day; admin and finance see everyone, who has not reported, and the month.
+ * CRM → «Отчёт дня»: the sales team's daily numbers, counted from stages and comments in «Обзвон».
+ * Staff see and may correct their own; admin and finance see everyone and the month.
  */
 export function DayReportPage() {
   const [month, setMonth] = React.useState<string | null>(null)
@@ -69,7 +70,7 @@ export function DayReportPage() {
     <PageContainer>
       <PageHeader
         title="Отчёт дня"
-        description={me ? 'Заполняйте в конце рабочего дня. Если результата нет, ставьте 0' : 'Что отдел продаж сделал за каждый день месяца'}
+        description="CRM считает сама по этапам и комментариям в «Обзвоне»"
         actions={
           data && (
             <>
@@ -104,19 +105,14 @@ export function DayReportPage() {
         <div className="space-y-4">
           {me && data.month === current && (
             <Panel className="p-4 sm:p-5">
-              <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
-                Сегодня, {dayName(data.today)}
-                {data.reports.some(r => r.report_date === data.today) && (
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-success">
-                    <Check className="size-3.5" /> сдан, можно поправить
-                  </span>
-                )}
-              </h2>
-              <ReportForm key={data.today} person={me} date={data.today} data={data} own onSaved={load} />
+              <h2 className="text-sm font-semibold">Сегодня, {dayName(data.today)}</h2>
+              <p className="mt-0.5 mb-3 text-xs text-muted-foreground">Заполнять не нужно. Поправьте число, только если CRM что-то не учла</p>
+              <ReportForm key={JSON.stringify([data.today, data.reports.find(r => r.report_date === data.today)])} person={me} date={data.today} data={data} onSaved={load} />
             </Panel>
           )}
           <MonthTable data={data} />
           <DaysTable data={data} onEdit={(person, date) => setEditing({ person, date })} />
+          <Rules />
         </div>
       )}
 
@@ -125,13 +121,12 @@ export function DayReportPage() {
           <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-xl">
             <DialogHeader>
               <DialogTitle>{dayName(editing.date)}</DialogTitle>
-              <DialogDescription>{data.all ? editing.person.name : 'Ваш отчёт за этот день'}</DialogDescription>
+              <DialogDescription>{data.all ? editing.person.name : 'Ваши цифры за этот день'}</DialogDescription>
             </DialogHeader>
             <ReportForm
               person={editing.person}
               date={editing.date}
               data={data}
-              own={!data.all}
               onSaved={() => {
                 setEditing(null)
                 load()
@@ -145,13 +140,16 @@ export function DayReportPage() {
   )
 }
 
-function ReportForm({ person, date, data, own, onSaved }: { person: Member; date: string; data: Data; own: boolean; onSaved: () => void }) {
+function ReportForm({ person, date, data, onSaved }: { person: Member; date: string; data: Data; onSaved: () => void }) {
   const saved = data.reports.find(r => r.user_id === person.id && r.report_date === date)
-  const [values, setValues] = React.useState<Record<Metric, string>>(() => Object.fromEntries(METRICS.map(m => [m.id, saved ? String(saved[m.id]) : ''])) as Record<Metric, string>)
+  const auto = data.auto[`${person.id}|${date}`]
+  const counted = (m: Metric) => auto?.[m] ?? 0
+  const [values, setValues] = React.useState<Record<Metric, string>>(() => Object.fromEntries(METRICS.map(m => [m.id, String(saved?.[m.id] ?? counted(m.id))])) as Record<Metric, string>)
   const [comment, setComment] = React.useState(saved?.comment ?? '')
   const [busy, setBusy] = React.useState(false)
-  const crm = data.crm[`${person.id}|${date}`]
   const id = React.useId()
+  // Empty or the same as counted: not a correction, the number keeps following the marks
+  const correction = (m: Metric) => (values[m].trim() === '' || Number(values[m]) === counted(m) ? null : Number(values[m]))
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -160,11 +158,11 @@ function ReportForm({ person, date, data, own, onSaved }: { person: Member; date
       const res = await fetch('/api/crm/day-reports', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: person.id, date, comment, ...Object.fromEntries(METRICS.map(m => [m.id, Number(values[m.id])])) }),
+        body: JSON.stringify({ user_id: person.id, date, comment, ...Object.fromEntries(METRICS.map(m => [m.id, correction(m.id)])) }),
       })
       const b = await res.json().catch(() => ({}))
       if (!res.ok || b.error) throw new Error(b.error || `Ошибка ${res.status}`)
-      toast.success('Отчёт сохранён')
+      toast.success('Сохранено')
       onSaved()
     } catch (err) {
       toast.error('Не удалось сохранить', { description: (err as Error).message })
@@ -175,40 +173,69 @@ function ReportForm({ person, date, data, own, onSaved }: { person: Member; date
 
   return (
     <form onSubmit={save} className="space-y-3">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-3">
         {METRICS.map(m => (
-          <div key={m.id} className="flex min-w-0 flex-col justify-end">
-            <label htmlFor={`${id}-${m.id}`} className="mb-1 text-xs text-muted-foreground">
-              {m.label}
+          <div key={m.id} className="min-w-0">
+            <label htmlFor={`${id}-${m.id}`} className="mb-1 block truncate text-xs text-muted-foreground" title={m.label}>
+              {m.short}
             </label>
-            <Input id={`${id}-${m.id}`} type="number" inputMode="numeric" min={0} max={MAX_NUMBER} step={1} required className="num" value={values[m.id]} onChange={e => setValues(v => ({ ...v, [m.id]: e.target.value }))} />
+            <Input id={`${id}-${m.id}`} type="number" inputMode="numeric" min={0} max={MAX_NUMBER} step={1} className="num" placeholder={String(counted(m.id))} value={values[m.id]} onChange={e => setValues(v => ({ ...v, [m.id]: e.target.value }))} />
+            {correction(m.id) !== null && (
+              <button type="button" onClick={() => setValues(v => ({ ...v, [m.id]: String(counted(m.id)) }))} className="num mt-1 rounded text-xs text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40">
+                По CRM {counted(m.id)}, вернуть
+              </button>
+            )}
           </div>
         ))}
       </div>
-      <p className="text-xs text-muted-foreground">Новую продажу считайте один раз, при первой оплате. Доплата по той же сделке — не новая продажа.</p>
+      {!!auto?.unclear && (
+        <p className="rounded-lg bg-warning-soft px-3 py-2 text-sm">
+          Оплат без пояснения: <b className="num">{auto.unclear}</b>. Они посчитаны как полные. {date === data.today ? 'Если это предоплата, напишите человеку в «Обзвоне» комментарий «внёс предоплату».' : 'Если это предоплата, исправьте числа здесь.'}
+        </p>
+      )}
       <div>
         <label htmlFor={`${id}-comment`} className="mb-1 block text-xs text-muted-foreground">
-          Комментарий
+          Комментарий к дню
         </label>
         <Textarea id={`${id}-comment`} rows={2} maxLength={COMMENT_MAX} value={comment} onChange={e => setComment(e.target.value)} placeholder="Необязательно" />
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="min-w-0 text-sm text-muted-foreground">
-          {crm ? (
-            <>
-              По данным CRM за этот день: людей с отметками <b className="num text-foreground">{crm.people}</b>, из них переведены в «Оплатил» <b className="num text-foreground">{crm.paid}</b>
-            </>
-          ) : own ? (
-            'В «Обзвоне» за этот день нет ваших отметок'
-          ) : (
-            'В «Обзвоне» за этот день отметок нет'
-          )}
-        </p>
+      <div className="flex justify-end">
         <Button type="submit" disabled={busy} className="max-sm:w-full">
-          {saved ? 'Сохранить изменения' : 'Сдать отчёт'}
+          Сохранить
         </Button>
       </div>
     </form>
+  )
+}
+
+/** What the CRM looks at, so people know how to mark. */
+function Rules() {
+  const rules: [string, string][] = [
+    ['Звонки', 'люди, которым за день сменили этап или оставили комментарий. Только переписка звонком не считается'],
+    ['Сообщения', 'люди с комментарием о сообщении: «написала в ватсап», «отправил программу», «оставил голосовое»'],
+    ['Заявки', 'новые люди, которых сотрудник добавил в список'],
+    ['Новые продажи', 'люди, впервые переведённые в «Оплатил»'],
+    ['Предоплаты', 'в комментарии есть «предоплата», «аванс» или «остальное позже»'],
+    ['Оплаты / доплаты', 'остальные оплаты, а также комментарий «доплатил» у того, кто уже платил'],
+  ]
+  return (
+    <Panel>
+      <details className="group">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 px-4 py-3 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring/40 [&::-webkit-details-marker]:hidden">
+          <ChevronRight className="size-4 text-muted-foreground transition-transform group-open:rotate-90" />
+          Как CRM считает
+        </summary>
+        <dl className="space-y-1.5 border-t px-4 py-3 text-sm">
+          {rules.map(([name, text]) => (
+            <div key={name} className="sm:flex sm:gap-3">
+              <dt className="w-40 shrink-0 font-medium">{name}</dt>
+              <dd className="text-muted-foreground">{text}</dd>
+            </div>
+          ))}
+          <p className="pt-1.5 text-muted-foreground">Один человек за день считается один раз, даже если звонков было несколько.</p>
+        </dl>
+      </details>
+    </Panel>
   )
 }
 
@@ -262,7 +289,15 @@ function DaysTable({ data, onEdit }: { data: Data; onEdit: (person: Member, date
 
   return (
     <Panel>
-      <h2 className="border-b px-4 py-3 text-sm font-semibold">По дням</h2>
+      <div className="border-b px-4 py-3">
+        <h2 className="text-sm font-semibold">По дням</h2>
+        {data.reports.some(r => r.edited.length) && (
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            <span className="mr-1.5 inline-block size-1.5 rounded-full bg-warning align-middle" />
+            число исправлено вручную
+          </p>
+        )}
+      </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[52rem] table-fixed text-sm">
           <colgroup>
@@ -280,7 +315,7 @@ function DaysTable({ data, onEdit }: { data: Data; onEdit: (person: Member, date
               const list = data.reports.filter(r => r.report_date === d)
               if (!data.all) {
                 const r = list[0]
-                return <Row key={d} numbers={r} comment={r?.comment} name={<EditButton label={label(d)} onClick={() => onEdit(data.team[0], d)} />} />
+                return <Row key={d} numbers={r} comment={r?.comment} edited={r?.edited} name={<EditButton label={label(d)} onClick={() => onEdit(data.team[0], d)} />} />
               }
               const on = open.has(d)
               const done = data.expected.filter(id => list.some(r => r.user_id === id)).length
@@ -296,7 +331,7 @@ function DaysTable({ data, onEdit }: { data: Data; onEdit: (person: Member, date
                       <button type="button" aria-expanded={on} onClick={e => (e.stopPropagation(), toggle(d))} className="flex items-center gap-1.5 rounded font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
                         <ChevronRight className={cn('size-4 text-muted-foreground transition-transform', on && 'rotate-90')} />
                         {label(d)}
-                        <span className={cn('num ml-1 text-xs font-normal', done < data.expected.length ? 'text-muted-foreground' : 'text-success')} title="Сколько сотрудников сдали отчёт">
+                        <span className={cn('num ml-1 text-xs font-normal', done < data.expected.length ? 'text-muted-foreground' : 'text-success')} title="У скольких сотрудников есть отметки">
                           {done} из {data.expected.length}
                         </span>
                       </button>
@@ -311,6 +346,7 @@ function DaysTable({ data, onEdit }: { data: Data; onEdit: (person: Member, date
                           muted
                           numbers={r}
                           comment={r?.comment}
+                          edited={r?.edited}
                           name={<span className="block pl-5.5">{data.admin && !t.id.startsWith('name:') ? <EditButton label={t.name} onClick={() => onEdit(t, d)} /> : t.name}</span>}
                         />
                       )
@@ -334,7 +370,8 @@ function EditButton({ label, onClick }: { label: string; onClick: () => void }) 
   )
 }
 
-function Row({ name, numbers, comment, strong, muted, onClick }: { name: React.ReactNode; numbers?: Numbers; comment?: string | null; strong?: boolean; muted?: boolean; onClick?: () => void }) {
+/** `edited`: numbers corrected by hand get a dot. */
+function Row({ name, numbers, comment, edited, strong, muted, onClick }: { name: React.ReactNode; numbers?: Numbers; comment?: string | null; edited?: Metric[]; strong?: boolean; muted?: boolean; onClick?: () => void }) {
   const bg = cn(muted && 'bg-muted/40')
   return (
     <>
@@ -342,10 +379,13 @@ function Row({ name, numbers, comment, strong, muted, onClick }: { name: React.R
         <th scope="row" className="px-4 py-2.5 text-left font-normal">{name}</th>
         {numbers ? (
           METRICS.map(m => (
-            <td key={m.id} className={cn(td, strong && 'font-semibold')}>{num(numbers[m.id])}</td>
+            <td key={m.id} className={cn(td, strong && 'font-semibold')} title={edited?.includes(m.id) ? 'Исправлено вручную' : undefined}>
+              {edited?.includes(m.id) && <span className="mr-1.5 inline-block size-1.5 rounded-full bg-warning align-middle" />}
+              {num(numbers[m.id])}
+            </td>
           ))
         ) : (
-          <td colSpan={METRICS.length} className="px-3 py-2.5 text-right text-muted-foreground">{strong ? 'Отчётов нет' : 'Отчёт не сдан'}</td>
+          <td colSpan={METRICS.length} className="px-3 py-2.5 text-right text-muted-foreground">{strong ? 'Отметок нет' : 'Нет отметок в CRM'}</td>
         )}
       </tr>
       {comment && (
